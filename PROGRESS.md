@@ -80,7 +80,7 @@
 |---|---|
 | VERIFIED | 6 (усі Етап 00) |
 | IN_PROGRESS → **переведено в TESTED/IMPLEMENTED** | 28 (Етапи 01–02: код+тести пройдено; живі частини — BINANCE-007, SYS-016 — лишилися BLOCKED) |
-| BLOCKED | 2 (BINANCE-007 живі дані, SYS-016 GUI-запуск) |
+| BLOCKED | 1 (SYS-016 GUI-запуск; BINANCE-007 пізніше підтверджено на ПК → VERIFIED) |
 | NOT_STARTED | 12 (Етапи 03–14 ядра) |
 | DEFERRED | 13 (P1–P3) |
 

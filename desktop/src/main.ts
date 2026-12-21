@@ -198,11 +198,44 @@ function createWindow(): void {
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
 
+  // Load strategy with fallback (user report 2026-12-21: blank window +
+  // "Failed to load URL" when the vite dev server was not running).
+  // dev: 127.0.0.1:5173 first, then the built files; if neither exists the
+  // window shows an instructive Ukrainian page instead of staying black.
+  const builtIndexHtml = path.join(__dirname, "..", "..", "frontend", "dist", "index.html");
+  const errorPageUrl =
+    "data:text/html;charset=utf-8," +
+    encodeURIComponent(
+      "<!doctype html><meta charset='utf-8'>" +
+        "<body style='background:#0e1117;color:#e8eaed;font-family:sans-serif;padding:2rem'>" +
+        "<h1>Не вдалося завантажити інтерфейс</h1>" +
+        "<p>Frontend не знайдено: dev-сервер 127.0.0.1:5173 недоступний, " +
+        "а збірки frontend/dist немає.</p>" +
+        "<p>Запустіть scripts\\BUILD.bat (збірка) або scripts\\START.bat " +
+        "(dev-сервер), потім повторіть запуск Electron.</p>" +
+        "</body>",
+    );
+  let fallbackUsed = false;
+  mainWindow.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, _description, _url, isMainFrame) => {
+      // -3 = ABORTED (superseded navigation) — not a real failure.
+      if (!isMainFrame || errorCode === -3 || fallbackUsed) return;
+      fallbackUsed = true;
+      if (existsSync(builtIndexHtml)) {
+        void mainWindow?.loadFile(builtIndexHtml);
+      } else {
+        void mainWindow?.loadURL(errorPageUrl);
+      }
+    },
+  );
+
   if (isDev) {
     void mainWindow.loadURL("http://127.0.0.1:5173");
+  } else if (existsSync(builtIndexHtml)) {
+    void mainWindow.loadFile(builtIndexHtml);
   } else {
-    const indexHtml = path.join(__dirname, "..", "..", "frontend", "dist", "index.html");
-    void mainWindow.loadFile(indexHtml);
+    void mainWindow.loadURL(errorPageUrl);
   }
 
   mainWindow.on("closed", () => {

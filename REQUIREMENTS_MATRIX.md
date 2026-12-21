@@ -10,16 +10,16 @@
 | Етап | Всього | VERIFIED | TESTED | IN_PROGRESS | BLOCKED | DEFERRED | NOT_STARTED |
 |---|---|---|---|---|---|---|---|
 | 00 | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
-| 01–02 | 28 | 7 | 17 | 1 | 2 | 0 | 1 |
+| 01–02 | 28 | 8 | 17 | 1 | 1 | 0 | 1 |
 | 03–14 (P0) | 10 | 0 | 0 | 0 | 0 | 0 | 10 |
 | P1–P3 | 11 | 0 | 0 | 0 | 0 | 11 | 0 |
-| **Разом** | **55** | **13** | **17** | **1** | **2** | **11** | **11** |
+| **Разом** | **55** | **14** | **17** | **1** | **1** | **11** | **11** |
 
 > Числа згенеровано з `requirements.csv` (2026-12-21, виправлення AUD-MATRIX-001) і
 > **валідуються** тестом `backend/tests/test_repo_consistency.py`: будь-яка розбіжність
 > зведення з CSV провалює прогін тестів. `TESTED` = тести написано і виконано в sandbox;
 > для частин з живою залежністю див. `limitations` у CSV.
-> Анотації: `IN_PROGRESS` = SYS-013; `BLOCKED` = BINANCE-007, SYS-016.
+> Анотації: `IN_PROGRESS` = SYS-013; `BLOCKED` = SYS-016.
 > `DATA-004` (duplicate/gap) переведено в `NOT_STARTED`: реалізації та тестів немає,
 > Spot bookTicker не надає event time/sequence (AUD-DATA-001).
 > Детальний перелік — `requirements.csv`; звіт сесії — `PROGRESS.md`.
@@ -72,7 +72,7 @@
 | SYS-015 | Системний монітор у UI (CPU/RAM/DISK/BINANCE/LATENCY) | див. PROGRESS | `GET /api/system/status` + `api_latency_ms` + SystemPanel «Затримка API» (pytest/vitest) |
 | UI-010 | Список можливостей: ціна/Bid/Ask/Spread/%/bps/обсяг/час | див. PROGRESS | тести форматування |
 | TEST-003 | Тести груп розд. 60: Binance API (мок), час. формати, актуальність, перепідключення | див. PROGRESS | pytest -k binance/freshness/reconnect |
-| BINANCE-007 | **Живе підтвердження реальних даних** | **BLOCKED** | sandbox: мережа; очікує ПК: `DIAGNOSTICS.bat` |
+| BINANCE-007 | **Живе підтвердження реальних даних** | **VERIFIED** | backend-лог ПК користувача (2026-12-21): 5/5 символів `HTTP/1.1 200 OK` від api.binance.com |
 | SYS-016 | Запуск Electron вікна + автозапуск backend | **BLOCKED** у sandbox (GUI) | на ПК користувача |
 
 ## Етапи 03–14 (P0) — NOT_STARTED

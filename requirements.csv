@@ -33,7 +33,7 @@ DATA-004,12,P0,02,Duplicate and gap checks on stream,NOT_STARTED,,,,pytest,,"RES
 SYS-015,50,P0,02,System panel CPU RAM DISK BINANCE LATENCY,TESTED,,frontend/src/components/SystemPanel.tsx,tests/test_api_contract.py + components.test,GET /api/system/status + SystemPanel latency row,pytest api_latency_ms + vitest SystemPanel latency row 2026-12-21,,0.1.0
 UI-010,48,P0,02,Opportunity list price bid ask spread volume time,TESTED,,,,formatting tests,,,0.1.0
 TEST-003,60,P0,02,Test groups: binance api time formats freshness reconnect,TESTED,,,,"pytest -k ""binance or freshness or reconnect""",,,0.1.0
-BINANCE-007,11,P0,02,Live confirmation of real Binance data,BLOCKED,,,,,sandbox network blocked; run DIAGNOSTICS.bat on user PC,UNVERIFIED until user PC run,0.1.0
+BINANCE-007,11,P0,02,Live confirmation of real Binance data,VERIFIED,,backend/app/market_data/binance_client.py,live run on user PC,5/5 symbols HTTP 200 from api.binance.com,backend log user PC 2026-12-21 20:52 screenshot,,0.1.0
 SYS-016,62,P0,02,Electron window launch and backend autostart,BLOCKED,,,,,requires Windows GUI,BLOCKED in sandbox no display,0.1.0
 LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,NOT_STARTED,,,,,,,0.1.0
 FEE-001,17,P0,04,BNB fee engine golden tests 01-09,NOT_STARTED,,,,,,,0.1.0

@@ -206,3 +206,15 @@ def test_fix_electron_v4_multi_attempt():
     run_text = (REPO_ROOT / "scripts" / "RUN_ELECTRON.bat").read_text(encoding="utf-8")
     assert "dist\\electron.exe" in run_text, "must check electron.exe exists"
     assert "FIX_ELECTRON.bat" in run_text, "must point at the fix script"
+
+
+def test_electron_window_has_load_fallback():
+    """Blank-window regression (user report 2026-12-21): loadURL(5173) failed
+    while the vite server was down and the window stayed black with only
+    'Failed to load URL'. main.ts must fall back to the built files and, if
+    those are missing, show an instructive Ukrainian error page."""
+    text = (REPO_ROOT / "desktop" / "src" / "main.ts").read_text(encoding="utf-8")
+    assert "did-fail-load" in text, "must react to a failed initial load"
+    assert "Не вдалося завантажити інтерфейс" in text, "UA error page required"
+    assert "BUILD.bat" in text, "error page must point at the build script"
+    assert "fallbackUsed" in text, "must not retry in a loop"
