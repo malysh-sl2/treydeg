@@ -20,10 +20,13 @@ if not exist "desktop\dist\main.js" (
   pause
   exit /b 1
 )
-if not exist "desktop\node_modules\electron\dist" (
-  echo [ПОМИЛКА] Electron не встановлено ^(немає node_modules\electron\dist^).
-  echo          Запустіть scripts\SETUP.bat ^— разом із ним завантажується
-  echo          Electron ^(перший раз потрібен інтернет^).
+pushd desktop
+node -e "require('electron')" >nul 2>&1
+set "CHK=%ERRORLEVEL%"
+popd
+if not "%CHK%"=="0" (
+  echo [ПОМИЛКА] Electron встановлено не повністю ^(помилка при запуску^).
+  echo          Запустіть scripts\FIX_ELECTRON.bat, а потім повторіть цей скрипт.
   pause
   exit /b 1
 )

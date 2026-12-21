@@ -158,12 +158,14 @@ def test_all_bat_files_use_crlf():
 
 
 def test_run_electron_bat_guards():
-    """RUN_ELECTRON.bat must point at build/install steps, not fail cryptically."""
+    """RUN_ELECTRON.bat must point at build/repair steps, not fail cryptically."""
     text = (REPO_ROOT / "scripts" / "RUN_ELECTRON.bat").read_text(encoding="utf-8")
     assert "BUILD.bat" in text, "must tell the user to build first"
-    assert "SETUP.bat" in text, "must tell the user how to install Electron"
     assert "npm start" in text
-    assert "node_modules\\electron\\dist" in text  # electron binary presence check
+    # Functional check (actual `require('electron')`), not just folder existence:
+    # a partial download leaves dist/ but crashes at startup.
+    assert 'node -e "require(\'electron\')"' in text
+    assert "FIX_ELECTRON.bat" in text, "must point at the repair script"
 
 
 def test_fix_electron_bat_guards():
@@ -173,3 +175,17 @@ def test_fix_electron_bat_guards():
     assert "npm install electron" in text, "must reinstall the electron package"
     assert "node_modules\\electron\\dist" in text, "must verify the binary exists"
     assert "RUN_ELECTRON.bat" in text, "must point at the next step"
+
+
+def test_fix_electron_v2_mirror_retry():
+    """FIX_ELECTRON must retry via ELECTRON_MIRROR and verify real startup."""
+    text = (REPO_ROOT / "scripts" / "FIX_ELECTRON.bat").read_text(encoding="utf-8")
+    assert "ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/" in text
+    assert 'node -e "require(\'electron\')"' in text, "must verify actual startup"
+    # delayed expansion required: CHK is set inside a parenthesized block
+    assert "EnableDelayedExpansion" in text
+    assert 'set "CHK=!ERRORLEVEL!"' in text
+    # RUN_ELECTRON must use the same functional check, not just folder existence
+    run_text = (REPO_ROOT / "scripts" / "RUN_ELECTRON.bat").read_text(encoding="utf-8")
+    assert 'node -e "require(\'electron\')"' in run_text
+    assert "FIX_ELECTRON.bat" in run_text, "must point at the fix script"
