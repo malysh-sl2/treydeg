@@ -20,7 +20,11 @@
 5. Опціонально, Electron-вікно (SYS-016) — **без термінала**:
    - подвійний клік `scripts\BUILD.bat` (збирає `frontend\dist` + `desktop\dist`);
    - подвійний клік `scripts\RUN_ELECTRON.bat` (перевіряє збірки/Electron і
-     відкриває вікно додатку).
+     відкриває вікно додатку);
+   - якщо `npm start` свариться «Electron failed to install correctly» —
+     подвійний клік `scripts\FIX_ELECTRON.bat` (знімає
+     `ELECTRON_SKIP_BINARY_DOWNLOAD`, перевстановлює бінарник ~100–200 МБ),
+     і знову `RUN_ELECTRON.bat`;
    - Якщо хочете саме в терміналі: у PowerShell команди `npm ...` можуть
      блокуватися політикою виконання скриптів (`npm.ps1 ... disabled`) —
      це не дефект проєкту: введіть спершу `cmd` (або `cmd /k`), і вже в cmd

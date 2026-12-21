@@ -164,3 +164,12 @@ def test_run_electron_bat_guards():
     assert "SETUP.bat" in text, "must tell the user how to install Electron"
     assert "npm start" in text
     assert "node_modules\\electron\\dist" in text  # electron binary presence check
+
+
+def test_fix_electron_bat_guards():
+    """FIX_ELECTRON.bat must clear skip-flags, reinstall and verify the binary."""
+    text = (REPO_ROOT / "scripts" / "FIX_ELECTRON.bat").read_text(encoding="utf-8")
+    assert "ELECTRON_SKIP_BINARY_DOWNLOAD" in text, "must neutralize the skip flag"
+    assert "npm install electron" in text, "must reinstall the electron package"
+    assert "node_modules\\electron\\dist" in text, "must verify the binary exists"
+    assert "RUN_ELECTRON.bat" in text, "must point at the next step"

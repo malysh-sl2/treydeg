@@ -76,6 +76,12 @@ if errorlevel 1 (
 )
 popd
 echo [OK] Desktop залежності встановлено.
+if not exist "desktop\node_modules\electron\dist" (
+  echo [УВАГА] Бінарник Electron не завантажився ^(можливо, спрацював
+  echo        ELECTRON_SKIP_BINARY_DOWNLOAD або збій мережі^).
+  echo        Для вікна Electron пізніше запустіть: scripts\FIX_ELECTRON.bat
+  echo        ^(браузерний режим працює без цього - це не помилка^).
+)
 
 echo.
 echo ============================================================
