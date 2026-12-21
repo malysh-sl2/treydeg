@@ -173,14 +173,27 @@ def test_fix_electron_bat_guards():
     text = (REPO_ROOT / "scripts" / "FIX_ELECTRON.bat").read_text(encoding="utf-8")
     assert "ELECTRON_SKIP_BINARY_DOWNLOAD" in text, "must neutralize the skip flag"
     assert "npm install electron" in text, "must reinstall the electron package"
-    assert "node_modules\\electron\\dist" in text, "must verify the binary exists"
+    # install.js writes path.txt only after a successful download; the mere
+    # existence of dist/ is NOT proof (npm 11 allowScripts blocks postinstall).
+    assert "path.txt" in text, "must verify the file install.js writes"
     assert "RUN_ELECTRON.bat" in text, "must point at the next step"
 
 
-def test_fix_electron_v2_mirror_retry():
-    """FIX_ELECTRON must retry via ELECTRON_MIRROR and verify real startup."""
+def test_fix_electron_v3_policy_bypass():
+    """FIX_ELECTRON must bypass npm allowScripts policy and verify startup.
+
+    npm 11 blocks electron's postinstall ('node install.js') unless approved,
+    so the binary never downloads (user log: 'added 2 packages in 1s' plus
+    the allowScripts warning). The script must approve the policy AND run
+    install.js directly, with an ELECTRON_MIRROR fallback.
+    """
     text = (REPO_ROOT / "scripts" / "FIX_ELECTRON.bat").read_text(encoding="utf-8")
+    assert "npm install-scripts approve electron" in text, "must approve the policy"
+    assert "node node_modules\\electron\\install.js" in text, (
+        "must run install.js directly, bypassing npm script blocking"
+    )
     assert "ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/" in text
+    assert "path.txt" in text, "must verify the file install.js writes"
     assert 'node -e "require(\'electron\')"' in text, "must verify actual startup"
     # delayed expansion required: CHK is set inside a parenthesized block
     assert "EnableDelayedExpansion" in text

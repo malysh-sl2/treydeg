@@ -5,21 +5,23 @@ title Crypto AI Scalper Pro - FIX ELECTRON
 cd /d "%~dp0.."
 
 echo ============================================================
-echo   ВІДНОВЛЕННЯ ELECTRON (бінарника), версія 2
+echo   ВІДНОВЛЕННЯ ELECTRON (бінарника), версія 3
 echo ============================================================
 echo.
-echo   Причина помилки "Electron failed to install correctly":
-echo   пакет npm встановився, але бінарник не завантажився
-echo   (ELECTRON_SKIP_BINARY_DOWNLOAD або збій мережі до GitHub).
+echo   Причина (з логу npm): нова політика npm 11 allowScripts
+echo   БЛОКУЄ postinstall-скрипт electron, тому install.js
+echo   не виконується і бінарник не завантажується.
+echo   Цей скрипт схвалить скрипт у політиці та виконає
+echo   install.js напряму, минаючи блокування.
 echo.
 
-echo [1/5] Перевірка поточного стану...
+echo [1/6] Діагностика...
 echo   CAI_SKIP_ELECTRON_BINARY=%CAI_SKIP_ELECTRON_BINARY%
 echo   ELECTRON_SKIP_BINARY_DOWNLOAD=%ELECTRON_SKIP_BINARY_DOWNLOAD%
 set "CAI_SKIP_ELECTRON_BINARY="
 set "ELECTRON_SKIP_BINARY_DOWNLOAD="
 set "ELECTRON_MIRROR="
-if exist "desktop\node_modules\electron\dist" (
+if exist "desktop\node_modules\electron\path.txt" (
   pushd desktop
   node -e "require('electron')" >nul 2>&1
   set "CHK=!ERRORLEVEL!"
@@ -30,59 +32,65 @@ if exist "desktop\node_modules\electron\dist" (
     pause
     exit /b 0
   )
-  echo   Стан напівробочий ^(папка є, але пакет кидає помилку^) -
-  echo   переустановлюю.
+  echo   Стан напівробочий - переустановлюю.
 )
-echo   (skip-флаги знімаються на цю сесію)
 
 echo.
-echo [2/5] Видалення пакета desktop\node_modules\electron ...
-call :remove_electron
-if exist "desktop\node_modules\electron" (
-  echo [ПОМИЛКА] Не вдалося видалити папку - закрийте всі вікна node/electron
-  echo          і запустіть цей скрипт ще раз.
+echo [2/6] Схвалення postinstall у політиці npm (allowScripts)...
+echo       ^(обхідне, якщо команда відсутня у старішому npm^)
+pushd desktop
+call npm install-scripts approve electron <nul >nul 2>&1
+popd
+
+echo.
+echo [3/6] Перевстановлення пакета electron (файли install.js тощо)...
+pushd desktop
+call npm install electron --ignore-scripts=false --no-audit --no-fund
+set "RC=%ERRORLEVEL%"
+popd
+if not "%RC%"=="0" (
+  echo [ПОМИЛКА] npm install завершився з кодом %RC%. Надішліть текст агенту.
+  pause
+  exit /b %RC%
+)
+if not exist "desktop\node_modules\electron\install.js" (
+  echo [ПОМИЛКА] install.js не знайдено після встановлення. Надішліть текст агенту.
   pause
   exit /b 1
 )
 
 echo.
-echo [3/5] Спроба №1: бінарник напряму з GitHub (~100-200 МБ, інтернет)...
-pushd desktop
-call npm install electron --ignore-scripts=false --no-audit --no-fund
-set "RC=%ERRORLEVEL%"
-popd
+echo [4/6] Завантаження бінарника напряму ^(install.js^), спроба №1:
+echo       GitHub, ~100-200 МБ, потрібен інтернет...
+call :fetch_binary
 if "%RC%"=="0" goto :verify
 
 echo.
-echo [3b/5] Спроба №1 не вдалась (код %RC%)...
-echo        Спроба №2: дзеркало npmmirror.com.
-call :remove_electron
+echo [4b/6] Спроба №1 не вдалась (код %RC%). Спроба №2: дзеркало npmmirror...
 set "ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/"
-pushd desktop
-call npm install electron --ignore-scripts=false --no-audit --no-fund
-set "RC=%ERRORLEVEL%"
-popd
+call :fetch_binary
 if not "%RC%"=="0" (
   echo.
   echo [ПОМИЛКА] Обидві спроби завершились помилкою (код %RC%).
   echo Надішліть цей екран агенту. Ручний варіант у cmd:
   echo   cd desktop
   echo   set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
-  echo   npm install electron --ignore-scripts=false
+  echo   node node_modules\electron\install.js
   pause
   exit /b %RC%
 )
 
 :verify
 echo.
-echo [4/5] Перевірка наявності бінарника...
-if not exist "desktop\node_modules\electron\dist" (
-  echo [ПОМИЛКА] Папки electron\dist немає. Надішліть текст вище агенту.
+echo [5/6] Перевірка path.txt ^(його пише лише вдалий install.js^)...
+if not exist "desktop\node_modules\electron\path.txt" (
+  echo [ПОМИЛКА] path.txt немає - бінарник не завантажився.
+  echo          Надішліть текст вище агенту.
   pause
   exit /b 1
 )
 
-echo [5/5] Перевірка, що electron реально запускається...
+echo [6/6] Тест реального запуску electron...
 pushd desktop
 node -e "console.log('electron path:', require('electron'))"
 set "RC=%ERRORLEVEL%"
@@ -98,6 +106,9 @@ echo [OK] Electron відновлено. Запускайте scripts\RUN_ELECTR
 pause
 exit /b 0
 
-:remove_electron
-if exist "desktop\node_modules\electron" rd /s /q "desktop\node_modules\electron"
-exit /b 0
+:fetch_binary
+pushd desktop
+node node_modules\electron\install.js
+set "RC=%ERRORLEVEL%"
+popd
+exit /b %RC%
