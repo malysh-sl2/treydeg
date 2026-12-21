@@ -1,12 +1,12 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title Crypto AI Scalper Pro — SETUP
+title Crypto AI Scalper Pro - SETUP
 cd /d "%~dp0.."
 
 echo ============================================================
-echo   CRYPTO AI SCALPER PRO — ВСТАНОВЛЕННЯ ЗАЛЕЖНОСТЕЙ
-echo   (локально, без змін глобальних налаштувань)
+echo   CRYPTO AI SCALPER PRO - ВСТАНОВЛЕННЯ ЗАЛЕЖНОСТЕЙ
+echo   Локально, без змін глобальних налаштувань.
 echo ============================================================
 echo.
 
@@ -30,35 +30,50 @@ if errorlevel 1 (
   node --version
 )
 
-if "%FAILED%"=="1" echo. & echo Встановлення зупинено вищеописаними помилками. & pause & exit /b 1
+if "%FAILED%"=="1" goto :failed
 
 echo.
-echo [1/3] Python virtual environment + backend dependencies...
+echo [1/3] Python virtual environment + backend залежності...
 if not exist "backend\.venv" (
   python -m venv backend\.venv
-  if errorlevel 1 echo [ПОМИЛКА] Не вдалося створити venv & pause & exit /b 1
+  if errorlevel 1 (
+    echo [ПОМИЛКА] Не вдалося створити venv
+    goto :failed
+  )
 )
 call backend\.venv\Scripts\activate.bat
 python -m pip install --quiet --upgrade pip
 python -m pip install --quiet -r backend\requirements.txt
-if errorlevel 1 echo [ПОМИЛКА] Не вдалося встановити backend-залежності & pause & exit /b 1
+if errorlevel 1 (
+  echo [ПОМИЛКА] Не вдалося встановити backend-залежності
+  goto :failed
+)
 echo [OK] Backend залежності встановлено.
 
 echo.
-echo [2/3] Frontend dependencies...
+echo [2/3] Frontend залежності...
 pushd frontend
 call npm install --no-audit --no-fund
-if errorlevel 1 popd & echo [ПОМИЛКА] npm install frontend failed & pause & exit /b 1
+if errorlevel 1 (
+  popd
+  echo [ПОМИЛКА] npm install frontend failed
+  goto :failed
+)
 popd
 echo [OK] Frontend залежності встановлено.
 
 echo.
-echo [3/3] Desktop (Electron) dependencies...
+echo [3/3] Desktop (Electron) залежності...
 pushd desktop
-set "ELECTRON_SKIP_BINARY_DOWNLOAD="
-if not "%CAI_SKIP_ELECTRON_BINARY%"=="1" set "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
+if "%CAI_SKIP_ELECTRON_BINARY%"=="1" (
+  set "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
+)
 call npm install --no-audit --no-fund
-if errorlevel 1 popd & echo [ПОМИЛКА] npm install desktop failed & pause & exit /b 1
+if errorlevel 1 (
+  popd
+  echo [ПОМИЛКА] npm install desktop failed
+  goto :failed
+)
 popd
 echo [OK] Desktop залежності встановлено.
 
@@ -67,4 +82,10 @@ echo ============================================================
 echo   ВСТАНОВЛЕННЯ ЗАВЕРШЕНО. Наступний крок: scripts\START.bat
 echo ============================================================
 pause
-endlocal
+exit /b 0
+
+:failed
+echo.
+echo ВСТАНОВЛЕННЯ НЕ ВДАЛОСЯ - див. повідомлення вище.
+pause
+exit /b 1

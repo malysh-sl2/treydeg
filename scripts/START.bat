@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title Crypto AI Scalper Pro — START
+title Crypto AI Scalper Pro - START
 cd /d "%~dp0.."
 
 echo ============================================================
-echo   CRYPTO AI SCALPER PRO — ЗАПУСК (Paper Trading)
+echo   CRYPTO AI SCALPER PRO - ЗАПУСК (Paper Trading)
 echo   Реальні кошти не використовуються.
 echo ============================================================
 echo.
@@ -23,7 +23,7 @@ echo [2/3] Очікування готовності backend...
 set /a TRIES=0
 :WAIT_HEALTH
 set /a TRIES+=1
-curl -s -o nul -w "" http://127.0.0.1:8420/api/health >nul 2>nul
+curl -s -o nul http://127.0.0.1:8420/api/health
 if not errorlevel 1 goto HEALTH_OK
 if %TRIES% GEQ 50 (
   echo [ПОМИЛКА] Backend не відповідає за 15 с. Перевірте вікно "CAI Backend".
@@ -40,11 +40,9 @@ start "CAI Frontend" /min cmd /c "cd frontend && npm run dev"
 echo.
 echo ------------------------------------------------------------
 echo   ВІДКРИЙТЕ У БРАУЗЕРІ: http://127.0.0.1:5173
-echo   Для запуску Electron:  cd desktop ^&^& npm run build ^&^& npm start
-echo   (Electron потребує попереднього зібрання desktop\dist)
+echo   Для Electron:    cd desktop ^&^& npm run build ^&^& npm start
 echo ------------------------------------------------------------
 echo.
-echo Щоб зупинити: закрийте вікна "CAI Backend" та "CAI Frontend"
-echo або виконайте scripts\stop_backend.sh / завершіть процеси python/node.
+echo Щоб зупинити: закрийте вікна "CAI Backend" та "CAI Frontend".
 pause
-endlocal
+exit /b 0
