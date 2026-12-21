@@ -17,7 +17,15 @@
    - API відповідає: `curl -s http://127.0.0.1:8420/api/health` → `200` без токена (AUD3-004).
 3. Якщо сталася помилка — надіслати текст із вікна «CAI Backend» (KI-06).
 4. Підтвердити живі котирування Binance (5 монет) → лише тоді BINANCE-007 може претендувати на `VERIFIED`.
-5. Опціонально: `cd desktop && npm run build && npm start` для Electron-вікна (SYS-016).
+5. Опціонально, Electron-вікно (SYS-016) — **без термінала**:
+   - подвійний клік `scripts\BUILD.bat` (збирає `frontend\dist` + `desktop\dist`);
+   - подвійний клік `scripts\RUN_ELECTRON.bat` (перевіряє збірки/Electron і
+     відкриває вікно додатку).
+   - Якщо хочете саме в терміналі: у PowerShell команди `npm ...` можуть
+     блокуватися політикою виконання скриптів (`npm.ps1 ... disabled`) —
+     це не дефект проєкту: введіть спершу `cmd` (або `cmd /k`), і вже в cmd
+     виконуйте `npm run build` / `npm start`. Постійний варіант для вашого
+     акаунта: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
 
 ## Наступний функціональний блок (агент)
 

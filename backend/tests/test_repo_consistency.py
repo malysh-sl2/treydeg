@@ -145,3 +145,22 @@ def test_start_bat_timeout_message_matches_retry_budget():
     assert "if %TRIES% GEQ %MAX_TRIES%" in text, "Loop bound must use MAX_TRIES"
     assert "%MAX_TRIES% с" in text, "Timeout message must use MAX_TRIES, not a literal"
     assert not re.search(r"за \d+ с", text), "Hard-coded timeout seconds found in message"
+
+
+def test_all_bat_files_use_crlf():
+    """cmd.exe aborts .bat files with bare LF line endings (proven in practice)."""
+    for bat in sorted((REPO_ROOT / "scripts").glob("*.bat")):
+        data = bat.read_bytes()
+        bare_lf = sum(
+            1 for i, b in enumerate(data) if b == 10 and (i == 0 or data[i - 1] != 13)
+        )
+        assert bare_lf == 0, f"{bat.name} has {bare_lf} bare LF line endings"
+
+
+def test_run_electron_bat_guards():
+    """RUN_ELECTRON.bat must point at build/install steps, not fail cryptically."""
+    text = (REPO_ROOT / "scripts" / "RUN_ELECTRON.bat").read_text(encoding="utf-8")
+    assert "BUILD.bat" in text, "must tell the user to build first"
+    assert "SETUP.bat" in text, "must tell the user how to install Electron"
+    assert "npm start" in text
+    assert "node_modules\\electron\\dist" in text  # electron binary presence check
