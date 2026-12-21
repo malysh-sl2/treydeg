@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Strict PRODUCTION CSP (no inline scripts; assets load via relative
+      './assets/...' with base './'). In development, vite.config.ts
+      devCspPlugin() replaces this value explicitly (Vite's inline
+      react-refresh preamble + HMR WebSocket) instead of relying on the
+      preamble being injected before this tag (audit AUD3-005/006).
+    -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8420 ws://127.0.0.1:8420; object-src 'none'; base-uri 'self'; form-action 'none'"

@@ -71,3 +71,31 @@
 - Реальний запуск `.bat`/Electron на Windows 11 — **UNVERIFIED** до підтвердження користувачем (KI-06).
 - Живі дані Binance — **BLOCKED** у sandbox (KI-01).
 - Аудит-фікси не стосуються Етапів 03+ (фінансове ядро, risk, ML) — вони лишаються `NOT_STARTED`; повний PASS за Master Specification не заявляється.
+
+## [0.1.0-dev] — 2026-12-21 (аудит-фікси, раунд 3 — AUD3)
+
+### Виправлено
+- **AUD3-001:** `SYS-011` мав несформований рядок CSV (12 із 13 полів) і посилання на неіснуючий «unit test config» → створено `backend/tests/test_config_loopback.py` (default host `127.0.0.1`, відсутність env-перевизначення, `--host 127.0.0.1` у `main.ts`/`START.bat`/`start.sh`), рядок CSV переписано; охоронний тест `test_repo_consistency.py` тепер вимагає 13 полів у **кожному** рядку (виправлено 34 криві рядки).
+- **AUD3-002:** таймінги застосовуються до ЖИВОГО стріму: `MarketDataStream.set_timing()`, виклик із `PUT /api/settings`, застосунок персистованого `settings.json` при старті (пріоритет: env > файл > defaults). Живий доказ: `PUT 10/30` → `system/status` = `10/30` (раніше — розбіжність 10/30 vs 5/5).
+- **AUD3-003:** виміряна затримка API: `BinancePublicClient.last_latency_ms` (`perf_counter`), поле `api_latency_ms` у `/api/system/status`, рядок «Затримка API» у `SystemPanel` (SYS-015 LATENCY). Живий показник: `5.091 мс`.
+- **AUD3-004:** `README_UA.md`: health — публічний `200` (було помилкове «401»); джерела токена описано чесно (він свідомо не логується; ручний запуск — `CAI_SESSION_TOKEN`/`VITE_SESSION_TOKEN`; `START.bat`/`start.sh` — спільний `dev-live-token`). Сам `START.bat` тепер підставляє обидва токени — раніше UI після ручного/скрипт-запуску отримував невідновлюваний 401.
+- **AUD3-005:** `vite.config.ts` → `base: "./"`; build містить відносні `./assets/...` (завантаження через `loadFile` без веб-сервера).
+- **AUD3-006:** dev-CSP тепер **явний**: плагін `cai-dev-csp` замінює мету CSP лише в dev (`script-src 'self' 'unsafe-inline'` + `ws://127.0.0.1:5173` у `connect-src`), prod залишається строгим (`script-src 'self'`, рівно 1 зовнішній module-скрипт — modulepreload polyfill вимкнено). Верифіковано: curl dev-HTML + статичний тест `csp.test.ts` + огляд `dist/index.html`.
+- **AUD3-007:** `.data/` додано до `.gitignore`.
+- **AUD3-008:** `reconnects` рахує відновлення (failure→success), а не ретраї (ретраї — `failed_cycles`).
+- **AUD3-009:** статуси `ROADMAP.md` (ЕТАП 01/02) синхронізовано з `PROJECT_STATE.md`: `DONE_PENDING_LIVE_VERIFICATION` замість суперечливого `IN_PROGRESS`.
+- **AUD3-010:** кнопка `2h` у `PriceChart.tsx` (бекенд уже підтримує `2h`).
+- **AUD3-011:** `StatusBar` не показує «заморожений» «Підключено», коли backend недоступний — чесне «—».
+- **AUD3-012:** `scripts/stop_backend.sh` — вузькі pkill-патерни з антисамозбігом (`[u]vicorn app.main:app`, `[b]in/vite`) замість загальних `uvicorn ...`/`vite`.
+
+### Тести (фактично виконано, 2026-12-21)
+- backend: **75 passed** (+9 регресійних: config×4, timing×3, reconnects×1, CSV well-formed×1).
+- frontend: `tsc --noEmit` 0 помилок; vitest **21 passed** (+9: csp×5, SystemPanel×2, StatusBar×2); build OK (відносні `./assets`, строгий CSP).
+- desktop: `tsc --noEmit` 0 помилок; `npm test` **13 passed**; build OK.
+- `scripts/run_tests.sh` → **ALL TESTS PASSED**.
+- живі перевірки: health `200` без токена; захищений `401` без токена; `PUT 10/30` → `system/status 10/30` → restore `5/5`; `api_latency_ms=5.091`; dev-HTML CSP із `unsafe-inline` + `ws://127.0.0.1:5173`.
+
+### Обмеження (чесно)
+- Браузерний рендер/HMR у реальному браузері в sandbox не перевірено (немає GUI): конфігурація CSP верифікована curl + тестами, сам рендер підтверджується на ПК (KI-13).
+- `START.bat` із токен-пейрингом перевірено статично + pytest; живий запуск на Windows 11 очікується (KI-06).
+- Живі котирування Binance — BLOCKED у sandbox (KI-01); статуси `VERIFIED` для живої Binance не виставлялися.

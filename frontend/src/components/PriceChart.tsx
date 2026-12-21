@@ -9,7 +9,7 @@ import {
 import { api } from "../api/client";
 import type { Candle } from "../types";
 
-const INTERVALS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"] as const;
+const INTERVALS = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"] as const;
 
 interface Props {
   symbol: string;

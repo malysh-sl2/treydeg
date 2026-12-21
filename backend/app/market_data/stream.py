@@ -139,6 +139,19 @@ class MarketDataStream:
         """Configured poll interval (distinct from the staleness threshold)."""
         return self._poll_interval
 
+    def set_timing(
+        self, poll_interval: float | None = None, stale_after: float | None = None
+    ) -> None:
+        """Apply updated timing at runtime (settings PUT / startup, AUD3-002).
+
+        The running stream must match what /api/settings and /api/system/status
+        report — persisted-but-unapplied values are a contradiction, not a feature.
+        """
+        if poll_interval is not None:
+            self._poll_interval = poll_interval
+        if stale_after is not None:
+            self._stale_after = stale_after
+
     def get_quote(self, symbol: str) -> SymbolQuote | None:
         return self._quotes.get(symbol)
 
@@ -209,8 +222,6 @@ class MarketDataStream:
             BACKOFF_BASE_SECONDS * (2 ** (self._stats.consecutive_failures - 1)),
         )
         self._stats.next_retry_delay = delay
-        if self._stats.consecutive_failures > 1:
-            self._stats.reconnects += 1
         fetched_part = (
             f"{fetched}/{len(self._symbols)} fetched" if fetched is not None else "cycle error"
         )
@@ -253,6 +264,11 @@ class MarketDataStream:
         self._stats.quotes_accepted += accepted
 
         if accepted == len(self._symbols):
+            if self._stats.consecutive_failures > 0:
+                # Recovery after a failure episode — this is what "reconnects"
+                # means; raw retries are already counted by failed_cycles
+                # (audit AUD3-008).
+                self._stats.reconnects += 1
             self._stats.successful_cycles += 1
             self._stats.consecutive_failures = 0
             self._stats.next_retry_delay = 0.0

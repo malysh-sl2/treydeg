@@ -1,8 +1,10 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { StatusBar } from "../components/StatusBar";
 import { SymbolTable } from "../components/SymbolTable";
+import { SystemPanel } from "../components/SystemPanel";
 import { VirtualBanner } from "../components/VirtualBanner";
-import type { PriceResponse, SymbolInfo } from "../types";
+import type { PriceResponse, SymbolInfo, SystemStatus } from "../types";
 
 const symbols: SymbolInfo[] = [
   {
@@ -108,5 +110,84 @@ describe("SymbolTable", () => {
   it("shows empty-state when no symbols", () => {
     render(<SymbolTable symbols={[]} prices={{}} selected="BTCUSDT" onSelect={() => {}} />);
     expect(screen.getByText(/Немає даних/)).toBeInTheDocument();
+  });
+});
+
+const systemStatus: SystemStatus = {
+  app_version: "0.1.0-dev",
+  python_version: "3.11.2",
+  platform: "linux",
+  uptime_seconds: 42,
+  cpu: { percent: 5, logical_cores: 2, physical_cores: 2 },
+  ram: { total_bytes: 4_000_000_000, available_bytes: 3_000_000_000, percent: 25 },
+  disk: { total_bytes: 20_000_000_000, free_bytes: 10_000_000_000, percent: 50 },
+  gpu: { available: false, note: "no GPU in this environment" },
+  data_dir: "/tmp/data",
+  market_stream: {
+    status: "connected",
+    cycles: 5,
+    successful_cycles: 5,
+    failed_cycles: 0,
+    rejected_quotes: 0,
+    consecutive_failures: 0,
+    reconnects: 1,
+    last_error: null,
+    last_success_at: 1766347200,
+    next_retry_delay_seconds: 0,
+    poll_interval_seconds: 5,
+    stale_after_seconds: 5,
+    freshness_basis: "local_receive_time",
+    quotes_fetched: 5,
+    quotes_accepted: 5,
+    api_latency_ms: 12.5,
+  },
+};
+
+describe("SystemPanel", () => {
+  it("shows measured API latency (SYS-015 / AUD3-003)", () => {
+    render(<SystemPanel system={systemStatus} />);
+    expect(screen.getByText("Затримка API")).toBeInTheDocument();
+    expect(screen.getByText("12.5 мс")).toBeInTheDocument();
+  });
+
+  it("shows an honest dash before any latency exists", () => {
+    const noLatency: SystemStatus = {
+      ...systemStatus,
+      market_stream: { ...systemStatus.market_stream, api_latency_ms: null },
+    };
+    render(<SystemPanel system={noLatency} />);
+    expect(screen.getByText("Затримка API")).toBeInTheDocument();
+    // The panel's other values render; latency cell shows the dash.
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+});
+
+describe("StatusBar", () => {
+  it("never shows a frozen Binance status when the backend is down (AUD3-011)", () => {
+    render(
+      <StatusBar
+        backendReachable={false}
+        streamStatus="connected"
+        clock="12:00:00"
+        appVersion={null}
+      />,
+    );
+    // The stale "connected" value must not be presented as current truth.
+    expect(screen.queryByText(/Підключено/)).toBeNull();
+    expect(screen.getByText(/недоступний/)).toBeInTheDocument();
+    expect(screen.getByText(/Binance: —/)).toBeInTheDocument();
+  });
+
+  it("shows the live stream status when the backend is reachable", () => {
+    render(
+      <StatusBar
+        backendReachable={true}
+        streamStatus="degraded"
+        clock="12:00:00"
+        appVersion="0.1.0-dev"
+      />,
+    );
+    expect(screen.getByText(/Частково/)).toBeInTheDocument();
+    expect(screen.getByText(/активний/)).toBeInTheDocument();
   });
 });

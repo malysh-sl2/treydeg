@@ -87,15 +87,23 @@ class BinancePublicClient:
             transport=transport,
             headers={"User-Agent": "CryptoAIScalperPro/0.1 (paper-trading research)"},
         )
+        # Round-trip latency of the most recent request, milliseconds.
+        # Measured (perf_counter), never estimated — spec section 50 (SYS-015).
+        self.last_latency_ms: float | None = None
 
     async def close(self) -> None:
         await self._client.aclose()
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        import time as _time
+
+        started = _time.perf_counter()
         try:
             response = await self._client.get(path, params=params)
         except httpx.HTTPError as exc:
+            self.last_latency_ms = round((_time.perf_counter() - started) * 1000, 3)
             raise BinanceAPIError(f"Network error calling {path}: {exc}") from exc
+        self.last_latency_ms = round((_time.perf_counter() - started) * 1000, 3)
         if response.status_code != 200:
             raise BinanceAPIError(
                 f"Binance returned {response.status_code} for {path}",

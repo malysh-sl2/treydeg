@@ -40,12 +40,13 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export CAI_SESSION_TOKEN=dev-local-token   # свій локальний токен (див. «Локальні API»)
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8420
 
-# Frontend (окремий термінал)
+# Frontend (окремий термінал) — VITE_SESSION_TOKEN має збігатися з CAI_SESSION_TOKEN
 cd frontend
 npm install
-npm run dev
+VITE_SESSION_TOKEN=dev-local-token npm run dev
 
 # Тести
 cd backend && python -m pytest -q
@@ -59,14 +60,28 @@ cd frontend && npm run typecheck && npm test -- --run
 ## Локальні API (перевірка)
 
 ```bash
-curl http://127.0.0.1:8420/api/health            # без токена: 401
-# З токеном (токен backend видає на старті; у dev — у лозі/файлі стану):
-curl -H "X-Session-Token: <token>" http://127.0.0.1:8420/api/health
-curl -H "X-Session-Token: <token>" http://127.0.0.1:8420/api/system/status
-curl -H "X-Session-Token: <token>" http://127.0.0.1:8420/api/market/symbols
-curl -H "X-Session-Token: <token>" http://127.0.0.1:8420/api/market/prices/BTCUSDT
-curl -H "X-Session-Token: <token>" "http://127.0.0.1:8420/api/market/candles/BTCUSDT?interval=1m&limit=100"
+# Публічний ендпойнт — токен НЕ потрібен:
+curl -s http://127.0.0.1:8420/api/health                 # -> 200 {"status":"ok",...}
+
+# Захищені ендпойнти вимагають X-Session-Token:
+curl -H "X-Session-Token: dev-local-token" http://127.0.0.1:8420/api/system/status
+curl -H "X-Session-Token: dev-local-token" http://127.0.0.1:8420/api/market/symbols
+curl -H "X-Session-Token: dev-local-token" http://127.0.0.1:8420/api/market/prices/BTCUSDT
+curl -H "X-Session-Token: dev-local-token" "http://127.0.0.1:8420/api/market/candles/BTCUSDT?interval=1m&limit=100"
 ```
+
+**Де взяти токен:** він свідомо НЕ логується і не зберігається у файлі —
+«відновити» його з логів неможливо (це захист, а не випадковість):
+
+- **ручний запуск:** задайте токен самі перед стартом backend
+  (`export CAI_SESSION_TOKEN=...` / `set CAI_SESSION_TOKEN=...`) і
+  використовуйте його в `X-Session-Token`; для vite — те саме значення у
+  `VITE_SESSION_TOKEN`;
+- **scripts/START.bat і scripts/start.sh:** підставляють спільний dev-токен
+  `dev-live-token` для backend і frontend автоматично;
+- **Electron:** main-процес генерує випадковий токен на кожен сеанс;
+  renderer додає його до запитів локального API лише через обмежений
+  preload-модуль (токен не читається з process.env у renderer).
 
 **Примітка щодо безпеки:** backend слухає лише `127.0.0.1`, вимагає `X-Session-Token` та перевіряє `Origin`. Секрети не передаються у renderer напряму — Electron main отримує токен і віддає його через обмежений preload.
 
@@ -105,7 +120,7 @@ CryptoAIScalperPro/
 | Симптом | Причина | Дія |
 |---|---|---|
 | «Дані застаріли» | втрата мережі до Binance | Перевірити інтернет; статус автоматично повернеться після перепідключення |
-| 401 на API | відсутній/невірний session token | Використовуйте токен із логу backend/preload |
+| 401 на API | відсутній/невірний session token | Токен **не логується навмисно** — для ручного запуску задайте `CAI_SESSION_TOKEN` самі (і `VITE_SESSION_TOKEN` для vite); START.bat/start.sh підставляють спільний dev-токен автоматично |
 | Порт зайнятий | попередній backend не завершився | `scripts/stop_backend.sh` або завершіть процес python/uvicorn |
 | Binance недоступний у регіоні | регіональні обмеження | Не обходьте обмеження; див. розділ 11 специфікації |
 

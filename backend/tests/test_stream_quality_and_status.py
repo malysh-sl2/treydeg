@@ -155,3 +155,28 @@ async def test_stale_plus_no_data_reports_stale_worst_wins(fake_binance):
     quote.received_at = time.time() - (stream.stale_after + 1)
     assert stream.connection_status() == CONNECTION_STALE
     await client.close()
+
+
+async def test_reconnects_counts_recoveries_not_retries(fake_binance):
+    """AUD3-008: `reconnects` must count failure->success recoveries.
+
+    Previously every 2nd+ consecutive failed cycle incremented it, i.e. it
+    counted raw retries (duplicating failed_cycles).
+    """
+    stream, client = make_stream(fake_binance)
+    fake_binance.failing_symbols.update(ALL_SYMBOLS)
+
+    assert await stream.poll_once() is False
+    assert await stream.poll_once() is False
+    assert await stream.poll_once() is False
+    stats = stream.get_stats()
+    assert stats.failed_cycles == 3  # retries live here...
+    assert stats.reconnects == 0  # ...and NOT here
+
+    fake_binance.failing_symbols.clear()
+    assert await stream.poll_once() is True  # recovery
+    assert stream.get_stats().reconnects == 1
+
+    assert await stream.poll_once() is True  # healthy again — no new reconnect
+    assert stream.get_stats().reconnects == 1
+    await client.close()

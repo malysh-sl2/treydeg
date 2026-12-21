@@ -7,20 +7,20 @@ SYS-003,63,P0,00,Full PROJECT_SPEC.md stored,VERIFIED,,,,,170052 bytes sections 
 SYS-004,63,P0,00,AGENTS/PROJECT_STATE/ROADMAP created,VERIFIED,,,,,files exist,,0.1.0
 SYS-005,63,P0,00,HARDWARE_PROFILE.md,VERIFIED,,,,,file exists,,0.1.0
 SYS-006,59,P0,00,Initial requirements matrix,VERIFIED,,,,,REQUIREMENTS_MATRIX.md + requirements.csv,,0.1.0
-SYS-010,68,P0,01,FastAPI backend starts and responds,VERIFIED,,,,GET /api/health,,0.1.0
-SYS-011,09,P0,01,Listen only 127.0.0.1,VERIFIED,,,,unit test config,,0.1.0
-SEC-001,09,P0,01,Session token auth for local API,VERIFIED,,,,401 without token,,0.1.0
-SEC-002,09,P0,01,Origin check no open CORS,VERIFIED,,,,middleware unit test,,0.1.0
-SEC-003,09,P0,01,Electron secure defaults,TESTED,desktop,,typecheck; security review,contextIsolation sandbox no nodeIntegration,GUI run blocked in sandbox,0.1.0
-UI-001,48,P0,01,Ukrainian UI dark theme,TESTED,,,,palette compliance review,,0.1.0
-UI-002,48,P0,01,Virtual trading banner always visible,VERIFIED,,,,component test,,0.1.0
-UI-003,50,P0,01,Basic system monitor UI,TESTED,,,,GET /api/system/status,,0.1.0
-SYS-012,07,P0,01,Structured English logging,TESTED,,,,log output,,0.1.0
-SYS-013,08,P0,01,Electron spawns backend with readiness,IN_PROGRESS,desktop,,manual on Windows,,BLOCKED in sandbox: no display,0.1.0
-SYS-014,63,P0,01,Settings persisted in separate data dir,TESTED,,,,restart test,,0.1.0
-TEST-001,60,P0,01,Backend pytest suite,VERIFIED,,,,python -m pytest,,0.1.0
-TEST-002,60,P0,01,Frontend vitest plus strict typecheck,VERIFIED,,,,npm test; npm run typecheck,,0.1.0
-BINANCE-001,11,P0,02,Public REST client ping ticker bookTicker klines,TESTED,,,,pytest MockTransport,live API UNVERIFIED sandbox blocked,0.1.0
+SYS-010,68,P0,01,FastAPI backend starts and responds,VERIFIED,,,,GET /api/health,,,0.1.0
+SYS-011,09,P0,01,Listen only 127.0.0.1,VERIFIED,,backend/app/config.py,tests/test_config_loopback.py,unit test config,pytest test_config_loopback.py passed 2026-12-21,,0.1.0
+SEC-001,09,P0,01,Session token auth for local API,VERIFIED,,,,401 without token,,,0.1.0
+SEC-002,09,P0,01,Origin check no open CORS,VERIFIED,,,,middleware unit test,,,0.1.0
+SEC-003,09,P0,01,Electron secure defaults,TESTED,desktop,,typecheck; security review,contextIsolation sandbox no nodeIntegration,,GUI run blocked in sandbox,0.1.0
+UI-001,48,P0,01,Ukrainian UI dark theme,TESTED,,,,palette compliance review,,,0.1.0
+UI-002,48,P0,01,Virtual trading banner always visible,VERIFIED,,,,component test,,,0.1.0
+UI-003,50,P0,01,Basic system monitor UI,TESTED,,,,GET /api/system/status,,,0.1.0
+SYS-012,07,P0,01,Structured English logging,TESTED,,,,log output,,,0.1.0
+SYS-013,08,P0,01,Electron spawns backend with readiness,IN_PROGRESS,desktop,,manual on Windows,,,BLOCKED in sandbox: no display,0.1.0
+SYS-014,63,P0,01,Settings persisted in separate data dir,TESTED,,,,restart test,,,0.1.0
+TEST-001,60,P0,01,Backend pytest suite,VERIFIED,,,,python -m pytest,,,0.1.0
+TEST-002,60,P0,01,Frontend vitest plus strict typecheck,VERIFIED,,,,npm test; npm run typecheck,,,0.1.0
+BINANCE-001,11,P0,02,Public REST client ping ticker bookTicker klines,TESTED,,,,pytest MockTransport,,live API UNVERIFIED sandbox blocked,0.1.0
 BINANCE-002,11,P0,02,Registry of 5 default symbols,TESTED,,,,GET /api/market/symbols,,,0.1.0
 BINANCE-003,11,P0,02,Last price bid ask spread percent bps volume,TESTED,,,,pytest spread math bid<=ask,,,0.1.0
 BINANCE-004,11,P0,02,OHLCV candles and chart UI,TESTED,,,,GET /api/market/candles,,,0.1.0
@@ -30,29 +30,29 @@ DATA-002,11,P0,02,Auto reconnect exponential backoff,TESTED,,,,pytest backoff,,,
 DATA-003,12,P0,02,No data substitution stale flag,TESTED,,,,pytest no fake refresh,,,0.1.0
 BINANCE-006,48,P0,02,Symbol switching in UI,TESTED,,,,integration scenario,,,0.1.0
 DATA-004,12,P0,02,Duplicate and gap checks on stream,NOT_STARTED,,,,pytest,,"REST bookTicker не надає event time/sequence; duplicate/gap контроль неможливий без іншого джерела (AUD-DATA-001)",0.1.0
-SYS-015,50,P0,02,System panel CPU RAM DISK BINANCE LATENCY,TESTED,,,,GET /api/system/status,,,0.1.0
+SYS-015,50,P0,02,System panel CPU RAM DISK BINANCE LATENCY,TESTED,,frontend/src/components/SystemPanel.tsx,tests/test_api_contract.py + components.test,GET /api/system/status + SystemPanel latency row,pytest api_latency_ms + vitest SystemPanel latency row 2026-12-21,,0.1.0
 UI-010,48,P0,02,Opportunity list price bid ask spread volume time,TESTED,,,,formatting tests,,,0.1.0
 TEST-003,60,P0,02,Test groups: binance api time formats freshness reconnect,TESTED,,,,"pytest -k ""binance or freshness or reconnect""",,,0.1.0
 BINANCE-007,11,P0,02,Live confirmation of real Binance data,BLOCKED,,,,,sandbox network blocked; run DIAGNOSTICS.bat on user PC,UNVERIFIED until user PC run,0.1.0
 SYS-016,62,P0,02,Electron window launch and backend autostart,BLOCKED,,,,,requires Windows GUI,BLOCKED in sandbox no display,0.1.0
-LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,NOT_STARTED,,,,,,0.1.0
-FEE-001,17,P0,04,BNB fee engine golden tests 01-09,NOT_STARTED,,,,,,0.1.0
-WALLET-001,16,P0,05,Virtual spot wallet and BNB reserve,NOT_STARTED,,,,,,0.1.0
-PAPER-001,20,P0,05,Paper trading order lifecycle,NOT_STARTED,,,,,,0.1.0
-RISK-001,22,P0,06,Risk management engine hard limits,NOT_STARTED,,,,,,0.1.0
-DATA-100,13,P0,07,Historical data manager parquet point-in-time,NOT_STARTED,,,,,,0.1.0
-BACKTEST-001,36,P0,08,Event-driven backtesting engine,NOT_STARTED,,,,,,0.1.0
-ML-001,27,P0,11,First ML model logistic regression,NOT_STARTED,,,,,,0.1.0
-STAT-001,31,P0,12,Statistical validity and experiment registry,NOT_STARTED,,,,,,0.1.0
-PAPER-100,62,P0,14,Full autonomous spot paper cycle,NOT_STARTED,,,,,,0.1.0
-FUTURES-001,21,P1,16,USDT-M futures wallet margin funding liquidation,DEFERRED,,,,,,0.1.0
-BINANCE-100,23,P1,15,All USDT pairs multi-level scanner AI score,DEFERRED,,,,,,0.1.0
-MICRO-001,17,P1,17,Order book order flow latency,DEFERRED,,,,,,0.1.0
-DNA-001,38,P1,18,AI coin DNA market regimes,DEFERRED,,,,,,0.1.0
-ARENA-001,41,P1,19,AI arena shadow mode,DEFERRED,,,,,,0.1.0
-MODEL-001,42,P1,20,Champion challenger quarantine evolution,DEFERRED,,,,,,0.1.0
-ML-200,27,P1,21,Advanced ML xgBoost quantile meta-labeling,DEFERRED,,,,,,0.1.0
-LAB-001,44,P2,22,Research lab replay stress what-if monte-carlo,DEFERRED,,,,,,0.1.0
-UI-200,50,P2,23,Workspace manager instruction notifications assistant,DEFERRED,,,,,,0.1.0
-RELEASE-001,64,P0,24,Windows EXE NSIS installer soak tests,DEFERRED,,,,,,0.1.0
-P3-001,10,P3,99,LLM telegram news calendar PDF tax mobile,DEFERRED,,,,,,0.1.0
+LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,NOT_STARTED,,,,,,,0.1.0
+FEE-001,17,P0,04,BNB fee engine golden tests 01-09,NOT_STARTED,,,,,,,0.1.0
+WALLET-001,16,P0,05,Virtual spot wallet and BNB reserve,NOT_STARTED,,,,,,,0.1.0
+PAPER-001,20,P0,05,Paper trading order lifecycle,NOT_STARTED,,,,,,,0.1.0
+RISK-001,22,P0,06,Risk management engine hard limits,NOT_STARTED,,,,,,,0.1.0
+DATA-100,13,P0,07,Historical data manager parquet point-in-time,NOT_STARTED,,,,,,,0.1.0
+BACKTEST-001,36,P0,08,Event-driven backtesting engine,NOT_STARTED,,,,,,,0.1.0
+ML-001,27,P0,11,First ML model logistic regression,NOT_STARTED,,,,,,,0.1.0
+STAT-001,31,P0,12,Statistical validity and experiment registry,NOT_STARTED,,,,,,,0.1.0
+PAPER-100,62,P0,14,Full autonomous spot paper cycle,NOT_STARTED,,,,,,,0.1.0
+FUTURES-001,21,P1,16,USDT-M futures wallet margin funding liquidation,DEFERRED,,,,,,,0.1.0
+BINANCE-100,23,P1,15,All USDT pairs multi-level scanner AI score,DEFERRED,,,,,,,0.1.0
+MICRO-001,17,P1,17,Order book order flow latency,DEFERRED,,,,,,,0.1.0
+DNA-001,38,P1,18,AI coin DNA market regimes,DEFERRED,,,,,,,0.1.0
+ARENA-001,41,P1,19,AI arena shadow mode,DEFERRED,,,,,,,0.1.0
+MODEL-001,42,P1,20,Champion challenger quarantine evolution,DEFERRED,,,,,,,0.1.0
+ML-200,27,P1,21,Advanced ML xgBoost quantile meta-labeling,DEFERRED,,,,,,,0.1.0
+LAB-001,44,P2,22,Research lab replay stress what-if monte-carlo,DEFERRED,,,,,,,0.1.0
+UI-200,50,P2,23,Workspace manager instruction notifications assistant,DEFERRED,,,,,,,0.1.0
+RELEASE-001,64,P0,24,Windows EXE NSIS installer soak tests,DEFERRED,,,,,,,0.1.0
+P3-001,10,P3,99,LLM telegram news calendar PDF tax mobile,DEFERRED,,,,,,,0.1.0

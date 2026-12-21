@@ -109,15 +109,32 @@
 ### Фактичні результати тестів (сесія 2)
 | Команда | Результат |
 |---|---|
-| `backend: python -m pytest -q` | **66 passed** |
+| `backend: python -m pytest -q` | **75 passed** (66 базових + 9 аудиту AUD3) |
 | `frontend: tsc --noEmit` | **0 помилок** (strict) |
-| `frontend: vitest run` | **12 passed** |
+| `frontend: vitest run` | **21 passed** (12 базових + 9 аудиту AUD3) |
 | `desktop: tsc --noEmit` | **0 помилок** |
 | `desktop: npm test` (node --test) | **13 passed** |
-| `frontend: vite build` | OK (324.07 KB JS) |
+| `frontend: vite build` | OK (відносні `./assets`, строгий CSP) |
 | `desktop: tsc -p` (build) | OK |
 | `scripts/run_tests.sh` | **ALL TESTS PASSED** |
 
+**Аудит-фікси (раунд 3 — AUD3, 12/12 усунуто, 2026-12-21):** несформований
+рядок `SYS-011` + відсутній config-тест → `test_config_loopback.py` + охоронна
+валідація ширини CSV (виправлено 34 рядки); таймінги налаштувань застосовуються
+до живого стріму (`set_timing`, PUT, старт із `settings.json`); виміряна
+затримка API (`api_latency_ms`, рядок UI «Затримка API»); README: health
+публічний `200`, чесне джерело токена + токен-пейринг у `START.bat`; `base: "./"`;
+явний dev-CSP-плагін (`ws://127.0.0.1:5173`, prod — строгий); `.data/` у
+`.gitignore`; `reconnects` = відновлення, не ретраї; статуси ROADMAP
+синхронізовано; кнопка `2h`; чесний «—» у StatusBar при недоступному backend;
+вузькі pkill-патерни в `stop_backend.sh`. Деталі — `CHANGELOG.md` (раунд 3).
+
 **Живі перевірки (сесія 2):** запуск `cd backend && .venv/.../uvicorn app.main:app` → health 200; system/status 401 без токена, 200 з токеном; поля `poll_interval_seconds=5.0`, `stale_after_seconds=5.0`, `freshness_basis=local_receive_time`, `quotes_fetched/accepted`; `prices/BTCUSDT` чесно `no_data` (Binance BLOCKED).
 
-**Не перевірено (чесно):** реальний запуск `.bat`/Electron на Windows 11 — UNVERIFIED до підтвердження користувачем; живі котирування Binance — BLOCKED у sandbox; Етапи 03+ (фінансове ядро, risk, ML) — NOT_STARTED, аудит-фікси їх не стосуються.
+**Живі перевірки (AUD3, 2026-12-21):** `PUT /api/settings {poll:10, stale:30}` →
+`system/status` = `10/30` (і `settings` збігається) → restore `5/5`;
+`api_latency_ms=5.091` (реальний perf_counter на мережевому виклику); health
+`200` без токена, захищений `401`; dev-HTML від vite містить ослаблений CSP
+(`script-src 'self' 'unsafe-inline'`, `ws://127.0.0.1:5173`) — плагін працює.
+
+**Не перевірено (чесно):** реальний запуск `.bat`/Electron на Windows 11 — UNVERIFIED до підтвердження користувачем; браузерний рендер/HMR у GUI-середовищі — UNVERIFIED (конфігурація CSP верифікована curl + тестами); живі котирування Binance — BLOCKED у sandbox; Етапи 03+ (фінансове ядро, risk, ML) — NOT_STARTED, аудит-фікси їх не стосуються.

@@ -61,6 +61,12 @@ export function SystemPanel({ system }: Props) {
           </div>
         </div>
         <div className="sys-item">
+          <div className="sys-label">Затримка API</div>
+          <div className="sys-value" style={{ fontSize: 13 }}>
+            {stream?.api_latency_ms != null ? `${stream.api_latency_ms} мс` : "—"}
+          </div>
+        </div>
+        <div className="sys-item">
           <div className="sys-label">Перепідключення</div>
           <div className="sys-value" style={{ fontSize: 13 }}>
             {stream ? stream.reconnects : "—"}

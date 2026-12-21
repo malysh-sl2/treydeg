@@ -19,6 +19,14 @@ if not exist "backend\.venv\Scripts\python.exe" (
 if not exist ".data" mkdir ".data"
 del /q ".data\backend_exited.flag" 2>nul
 
+rem --- dev token pairing (loopback only, audit AUD3-004) ---
+rem Backend and the vite frontend MUST share one token: otherwise every
+rem protected API call from the UI returns an irrecoverable 401 (the token
+rem is never logged anywhere on purpose). Electron ignores these values and
+rem generates a per-session token in its main process instead.
+set "CAI_SESSION_TOKEN=dev-live-token"
+set "VITE_SESSION_TOKEN=dev-live-token"
+
 echo [1/3] Запуск backend (127.0.0.1:8420)...
 rem uvicorn MUST run with cwd=backend (the app package lives in backend/app).
 rem If the child exits early it writes a flag and keeps its window open so

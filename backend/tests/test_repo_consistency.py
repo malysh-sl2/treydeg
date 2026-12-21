@@ -25,6 +25,20 @@ def load_requirements() -> list[dict[str, str]]:
     return list(csv.DictReader(lines))
 
 
+def test_requirements_csv_rows_are_well_formed():
+    """Every row must fill the full header (short rows silently shift columns)."""
+    raw = (REPO_ROOT / "requirements.csv").read_text(encoding="utf-8")
+    lines = [line for line in raw.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    rows = list(csv.reader(lines))
+    header = rows[0]
+    assert len(header) == 13, f"unexpected header width: {header}"
+    for line_no, row in enumerate(rows[1:], start=2):
+        assert len(row) == len(header), (
+            f"requirements.csv line ~{line_no} ({row[0] if row else '?'}) "
+            f"has {len(row)} fields, expected {len(header)}: {row}"
+        )
+
+
 def group_of(stage: str) -> str:
     stage = stage.strip()
     if stage == "00":

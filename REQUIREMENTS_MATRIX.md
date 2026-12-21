@@ -42,7 +42,7 @@
 | ID | Опис | Статус | Пов'язані тести / обмеження |
 |---|---|---|---|
 | SYS-010 | Python backend (FastAPI) стартує та відповідає | див. PROGRESS | `GET /api/health`; pytest |
-| SYS-011 | Слухає тільки 127.0.0.1 | див. PROGRESS | unit-тест конфігурації |
+| SYS-011 | Слухає тільки 127.0.0.1 | див. PROGRESS | `backend/tests/test_config_loopback.py` (pytest) |
 | SEC-001 | Session-token автентифікація локального API | див. PROGRESS | 401 без токена |
 | SEC-002 | Перевірка Origin; без необмеженого CORS | див. PROGRESS | unit-тест middleware |
 | SEC-003 | Electron: contextIsolation, sandbox, nodeIntegration:false, безпечний preload | див. PROGRESS | desktop/src; typecheck |
@@ -69,7 +69,7 @@
 | DATA-003 | Немає підміни даних: застарілі дані ≠ оновлені; статус stale | див. PROGRESS | pytest: відсутність фейкових оновлень |
 | BINANCE-006 | Перемикання монет в UI, обсяг інформації | див. PROGRESS | інтеграційний UI-сценарій |
 | DATA-004 | Контроль дублікатів/пропусків потоку (перевірка event time) | **NOT_STARTED** | Не реалізовано: Spot bookTicker не надає event time/sequence (AUD-DATA-001); обмеження — `limitations` у `requirements.csv` |
-| SYS-015 | Системний монітор у UI (CPU/RAM/DISK/BINANCE/LATENCY) | див. PROGRESS | `GET /api/system/status` |
+| SYS-015 | Системний монітор у UI (CPU/RAM/DISK/BINANCE/LATENCY) | див. PROGRESS | `GET /api/system/status` + `api_latency_ms` + SystemPanel «Затримка API» (pytest/vitest) |
 | UI-010 | Список можливостей: ціна/Bid/Ask/Spread/%/bps/обсяг/час | див. PROGRESS | тести форматування |
 | TEST-003 | Тести груп розд. 60: Binance API (мок), час. формати, актуальність, перепідключення | див. PROGRESS | pytest -k binance/freshness/reconnect |
 | BINANCE-007 | **Живе підтвердження реальних даних** | **BLOCKED** | sandbox: мережа; очікує ПК: `DIAGNOSTICS.bat` |

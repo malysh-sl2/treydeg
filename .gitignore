@@ -40,3 +40,6 @@ tmp/
 
 # Архіви збірки
 *.zip
+
+# Per-user runtime state (settings, state logs) — never commit (AUD3-007)
+.data/

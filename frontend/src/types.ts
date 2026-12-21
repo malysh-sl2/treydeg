@@ -97,6 +97,8 @@ export interface SystemStatus {
     freshness_basis: string;
     quotes_fetched: number;
     quotes_accepted: number;
+    /** Measured round-trip latency of the last Binance request, ms (null before the first request). */
+    api_latency_ms: number | null;
   };
 }
 

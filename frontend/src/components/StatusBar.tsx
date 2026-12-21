@@ -18,8 +18,10 @@ export function StatusBar({ backendReachable, streamStatus, clock, appVersion }:
         Backend: {backendOk ? "активний" : "недоступний"}
       </span>
       <span className="status-item">
-        <span className={`status-dot ${streamStatus}`} />
-        Binance: {STATUS_LABEL_UA[streamStatus] ?? streamStatus}
+        {/* When the backend is unreachable the last stream status is stale
+            ("frozen") — never present it as current truth (AUD3-011). */}
+        <span className={`status-dot ${backendOk ? streamStatus : "no_data"}`} />
+        Binance: {backendOk ? (STATUS_LABEL_UA[streamStatus] ?? streamStatus) : "—"}
       </span>
       <span className="status-item num">Час (Kyiv): {clock}</span>
       <span className="status-item num">

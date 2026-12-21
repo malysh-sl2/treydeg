@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import os
 import time
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -84,12 +85,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         client = BinancePublicClient()
+        store = SettingsStore(settings.data_dir)
+        # Stream timing precedence (audit AUD3-002): explicit env var
+        # (CAI_POLL_INTERVAL_SECONDS / CAI_STALE_AFTER_SECONDS) > persisted
+        # settings.json (only when the file exists — a fresh install keeps the
+        # constructor/env value) > Settings defaults. This keeps
+        # /api/settings, settings.json and the running stream consistent.
+        poll_interval = settings.poll_interval_seconds
+        stale_after = settings.stale_after_seconds
+        if store.path.exists():
+            stored = store.get()
+            if not os.environ.get("CAI_POLL_INTERVAL_SECONDS"):
+                poll_interval = float(
+                    stored.get("poll_interval_seconds") or poll_interval
+                )
+            if not os.environ.get("CAI_STALE_AFTER_SECONDS"):
+                stale_after = float(stored.get("stale_after_seconds") or stale_after)
         stream = MarketDataStream(
             client,
-            poll_interval=settings.poll_interval_seconds,
-            stale_after=settings.stale_after_seconds,
+            poll_interval=poll_interval,
+            stale_after=stale_after,
         )
-        store = SettingsStore(settings.data_dir)
         app.state.settings = settings
         app.state.client = client
         app.state.stream = stream
@@ -161,6 +177,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "freshness_basis": "local_receive_time",
                 "quotes_fetched": stats.quotes_fetched,
                 "quotes_accepted": stats.quotes_accepted,
+                # Measured round-trip latency of the last Binance request (ms);
+                # None until the first request completes (audit AUD3-003).
+                "api_latency_ms": request.app.state.client.last_latency_ms,
             },
         }
 
@@ -282,7 +301,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="Unknown default_symbol")
         if "default_symbol" in values:
             values["default_symbol"] = values["default_symbol"].upper()
-        return store.update(values)
+        updated = store.update(values)
+        # Apply timing to the LIVE stream immediately: settings.json,
+        # /api/settings and /api/system/status must never contradict each
+        # other (audit AUD3-002).
+        stream: MarketDataStream = request.app.state.stream
+        stream.set_timing(
+            poll_interval=values.get("poll_interval_seconds"),
+            stale_after=values.get("stale_after_seconds"),
+        )
+        return updated
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
