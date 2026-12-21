@@ -1,0 +1,91 @@
+# PROGRESS.md — Виконані завдання
+
+## Сесія 1 — 2026-12-21
+
+### Етап 00 — Аудит середовища (завершено)
+
+Перевірено фактично (VERIFIED):
+- Python 3.11.2 (+venv, ensurepip), Node v22.22.3, npm 10.9.8, 2 vCPU, 3.8 GB RAM, ~20 GB диск.
+- PyPI та npm registry — HTTP 200.
+- **api.binance.com, data.binance.vision — BLOCKED** (timeout, HTTP 000).
+- GUI/X11 відсутній; nvidia-smi відсутній.
+
+Створено файли:
+`PROJECT_SPEC.md` (повна V3.0, 170 052 байти, розділи 00–69), `AGENTS.md`, `PROJECT_STATE.md`, `ROADMAP.md`, `REQUIREMENTS_MATRIX.md`, `requirements.csv`, `HARDWARE_PROFILE.md`, `PROGRESS.md`, `KNOWN_ISSUES.md`, `NEXT_TASK.md`, `CHANGELOG.md`, `README_UA.md`, `.gitignore`.
+
+### Етап 01 — Робочий фундамент (реалізовано, тести пройдено)
+
+**Backend (Python/FastAPI):**
+- `backend/app/main.py` — factory `create_app`, lifespan, роутери; `backend/app/config.py` (loopback, токен, каталог даних); `backend/app/security.py` (session token + Origin); `backend/app/system_monitor.py` (CPU/RAM/disk, без вигаданих GPU-метрик); `backend/app/settings_store.json`-персистентність; структуроване логування (English) у `logs/backend.log`.
+- API: `GET /api/health` (публічний), `GET /api/system/status`, `GET /api/market/symbols`, `GET /api/market/prices/{sym}`, `GET /api/market/candles/{sym}`, `GET|PUT /api/settings`.
+
+**Frontend (React+TS+Vite):**
+- Український UI, палітра розділу 48 (`src/styles.css`), постійний банер «ВІРТУАЛЬНА ТОРГІВЛЯ…».
+- Таблиця 5 монет (ціна/Bid/Ask/Спред/%/bps/зміна 24h/обсяг/вік/статус), детальна панель, свічковий графік (Lightweight Charts, 8 таймфреймів), системний панель, статусбар (Backend/Binance/час Kyiv/версія).
+- Zustand-store, полінг цін 3 с / система 5 с, збереження налаштувань через `PUT /api/settings`.
+
+**Desktop (Electron):**
+- `src/main.ts` — secure window (contextIsolation, sandbox, без nodeIntegration), спавн backend-дитини з токеном, readiness-очікування, single-instance lock, відмова навігації, коректне вбивство backend при виході.
+- `src/preload.ts` — `window.caiApi.request()` з ін'єкцією токена (токен не потрапляє у page JS).
+
+**Скрипти:** `SETUP.bat`, `START.bat`, `RUN_TESTS.bat`, `BUILD.bat`, `DIAGNOSTICS.bat` + `setup.sh`, `start.sh`, `run_tests.sh`, `stop_backend.sh`; root `package.json` (npm run setup/dev/test/build).
+
+### Етап 02 — Binance Spot 5 монет (реалізовано; живий доступ BLOCKED)
+
+- `binance_client.py` — ping/bookTicker/24hr/klines, Decimal-парсинг, мс→UTC; **без приватних ендпоінтів** (захисний тест).
+- `registry.py` — BTCUSDT/ETHUSDT/SOLUSDT/BNBUSDT/XRPUSDT.
+- `stream.py` — полінг-цикл, freshness (connected/stale/disconnected/no_data), backoff 1→60 с, gate bid>ask (відхилення котирування без підміни), `freshness_report()`.
+- UI: перемикання монет, статуси даних, графік, «Немає даних» замість вигаданих чисел.
+
+---
+
+## ФАКТИЧНІ РЕЗУЛЬТАТИ ТЕСТІВ (сесія 1, 2026-12-21)
+
+| Команда | Результат |
+|---|---|
+| `backend: python -m pytest` | **37 passed** (0.5 с) |
+| `frontend: tsc --noEmit` | **0 помилок** (strict) |
+| `frontend: vitest run` | **12 passed** (2 файли) |
+| `desktop: tsc --noEmit` | **0 помилок** |
+| `desktop: tsc -p` (build) | `dist/main.js`, `dist/preload.js` створено |
+| `frontend: vite build` | `dist/` — 323.95 KB JS (gzip 103.98 KB), CSS 5.12 KB |
+| `scripts/run_tests.sh` | **ALL TESTS PASSED** |
+
+**Групи тестів покрито (розділ 60):** 1 (Binance API — мок), 2 (ринкові події), 3 (часові формати мс/UTC), 4 (актуальність/staleness), 6 (перепідключення/backoff), 42 (безпека локального API), 44 (відсутність реальних торгових методів), форматування/UI-компоненти.
+
+**Живі перевірки виконано (sandbox):**
+- `GET /api/health` → 200 без токена; `/api/system/status` → 200 з токеном; без токена → **401**; чужий Origin → **403**.
+- `GET /api/market/symbols` → 5 символів; `prices/BTCUSDT` → `status: no_data` (Binance blocked) — **даних не підміняється**.
+- `system/status` → реальні CPU 2.3%, RAM 11%, disk; `market_stream.status: disconnected`, `last_error` з мережі.
+- Vite dev (5173) → 200; проксі `/api` → backend; 401 без токена через проксі.
+
+**Що НЕ вдалося перевірити в цій сесії:**
+- Живі котирування Binance (KI-01) — UNVERIFIED до `DIAGNOSTICS.bat` на ПК.
+- Запуск Electron-вікна (KI-02) — BLOCKED без GUI.
+- Windows-скрипти .bat — написано, не виконано (Linux sandbox) — UNVERIFIED.
+- Завантаження Electron-бінарника (KI-04/ADR-007) — пропущено в sandbox.
+
+**Виправлені помилки сесії:**
+1. Мок-транспорт не підхоплювався (імпорт символу в `main.py`) → патч обох модулів у conftest.
+2. `fail_next` давав лише один цикл відмови → додано стійкий `failing_symbols`.
+3. Некоректний очікуваний статус у тесті `no_data` (суперечити собі) → виправлено формулювання.
+4. Валідація `default_interval` — перенесено на межу API (тест 400/200).
+5. Неснуючий виклик `apiPut` у `App.tsx` → `api.putSettings`.
+6. Хибний імпорт `../format` у тесті → `../utils/format`.
+7. `pkill -f "vite"` вбивав власний shell (self-match) → шаблон з `[.]`.
+
+### Статус матриці вимог (кінець сесії 1)
+
+| Статус | Кількість (з requirements.csv) |
+|---|---|
+| VERIFIED | 6 (усі Етап 00) |
+| IN_PROGRESS → **переведено в TESTED/IMPLEMENTED** | 28 (Етапи 01–02: код+тести пройдено; живі частини — BINANCE-007, SYS-016 — лишилися BLOCKED) |
+| BLOCKED | 2 (BINANCE-007 живі дані, SYS-016 GUI-запуск) |
+| NOT_STARTED | 12 (Етапи 03–14 ядра) |
+| DEFERRED | 13 (P1–P3) |
+
+Детально: `REQUIREMENTS_MATRIX.md` / `requirements.csv` (статуси оновлено після тестів — див. git-диф цієї сесії).
+
+## Наступне
+
+Див. `NEXT_TASK.md`: підтвердження живої Binance-інтеграції на ПК, потім Етап 03 (фінансовий журнал) за Quality Gate.

@@ -1,0 +1,17 @@
+{
+  "name": "crypto-ai-scalper-pro-desktop",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "Crypto AI Scalper Pro — Electron shell (paper trading research app)",
+  "main": "dist/main.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.json",
+    "start": "electron dist/main.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "electron": "^33.3.1",
+    "typescript": "^5.7.2"
+  }
+}

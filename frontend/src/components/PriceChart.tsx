@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ColorType,
+  createChart,
+  type IChartApi,
+  type ISeriesApi,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import { api } from "../api/client";
+import type { Candle } from "../types";
+
+const INTERVALS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"] as const;
+
+interface Props {
+  symbol: string;
+  interval: string;
+  onIntervalChange: (interval: string) => void;
+}
+
+function toSeriesData(candles: Candle[]) {
+  return candles.map((c) => ({
+    time: Math.floor(c.open_time_utc) as UTCTimestamp,
+    open: Number(c.open),
+    high: Number(c.high),
+    low: Number(c.low),
+    close: Number(c.close),
+    volume: Number(c.volume),
+  }));
+}
+
+export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [lastCandle, setLastCandle] = useState<Candle | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const chart = createChart(containerRef.current, {
+      layout: {
+        background: { type: ColorType.Solid, color: "#151d2b" },
+        textColor: "#8b98ad",
+        fontSize: 11,
+      },
+      grid: {
+        vertLines: { color: "rgba(38, 52, 73, 0.5)" },
+        horzLines: { color: "rgba(38, 52, 73, 0.5)" },
+      },
+      crosshair: { mode: 0 },
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#263449" },
+      rightPriceScale: { borderColor: "#263449" },
+      autoSize: true,
+    });
+    const series = chart.addCandlestickSeries({
+      upColor: "#00d49a",
+      downColor: "#ff4d6d",
+      borderUpColor: "#00d49a",
+      borderDownColor: "#ff4d6d",
+      wickUpColor: "#00d49a",
+      wickDownColor: "#ff4d6d",
+    });
+    chartRef.current = chart;
+    seriesRef.current = series;
+    return () => {
+      chart.remove();
+      chartRef.current = null;
+      seriesRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    api
+      .candles(symbol, interval, 150)
+      .then((res) => {
+        if (cancelled || !seriesRef.current) return;
+        seriesRef.current.setData(toSeriesData(res.candles));
+        const last = res.candles[res.candles.length - 1] ?? null;
+        setLastCandle(last);
+        chartRef.current?.timeScale().fitContent();
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Помилка завантаження свічок");
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, interval]);
+
+  return (
+    <div className="card chart-wrap">
+      <div className="chart-header">
+        <h2>
+          Графік · {symbol} · {interval}
+        </h2>
+        <div className="tf-buttons" role="group" aria-label="Таймфрейм">
+          {INTERVALS.map((tf) => (
+            <button
+              key={tf}
+              type="button"
+              className={`tf-btn ${tf === interval ? "active" : ""}`}
+              onClick={() => onIntervalChange(tf)}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="chart-container" ref={containerRef} data-testid="chart-container">
+        {error && <div className="chart-empty">Помилка: {error}</div>}
+        {!error && loading && <div className="chart-empty">Завантаження…</div>}
+      </div>
+      <div className="chart-note">
+        {lastCandle
+          ? `Остання свічка: O ${lastCandle.open} · H ${lastCandle.high} · L ${lastCandle.low} · C ${lastCandle.close} (час UTC)`
+          : "Свічки відсутні — немає даних"}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,92 @@
+/** Shared API types for the local backend (contract version 1). */
+
+export type ConnectionStatus = "connected" | "stale" | "disconnected" | "no_data";
+
+export interface SymbolInfo {
+  symbol: string;
+  base_asset: string;
+  quote_asset: string;
+  display_name: string;
+  market: "spot";
+  age_seconds: number | null;
+  status: ConnectionStatus;
+  stale_after_seconds: number;
+  inconsistent_quote: boolean;
+}
+
+export interface PriceData {
+  last: string | null;
+  bid: string | null;
+  ask: string | null;
+  bid_qty: string | null;
+  ask_qty: string | null;
+  spread_absolute: string | null;
+  spread_percent: string | null;
+  spread_bps: string | null;
+  quote_volume_24h: string | null;
+  price_change_percent_24h: string | null;
+  received_at_utc: number | null;
+  inconsistent_quote: boolean;
+}
+
+export interface PriceResponse {
+  symbol: string;
+  status: ConnectionStatus;
+  data: PriceData | null;
+  freshness: {
+    age_seconds: number | null;
+    status: ConnectionStatus;
+    stale_after_seconds: number;
+    inconsistent_quote: boolean;
+  };
+}
+
+export interface Candle {
+  open_time_ms: number;
+  open_time_utc: number;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: string;
+  quote_volume: string;
+}
+
+export interface CandlesResponse {
+  symbol: string;
+  interval: string;
+  count: number;
+  candles: Candle[];
+}
+
+export interface SystemStatus {
+  app_version: string;
+  python_version: string;
+  platform: string;
+  uptime_seconds: number;
+  cpu: { percent: number | null; logical_cores: number; physical_cores: number | null };
+  ram: { total_bytes: number; available_bytes: number; percent: number };
+  disk: { total_bytes: number; free_bytes: number; percent: number | null };
+  gpu: { available: boolean; note: string };
+  data_dir: string;
+  market_stream: {
+    status: ConnectionStatus;
+    cycles: number;
+    successful_cycles: number;
+    failed_cycles: number;
+    rejected_quotes: number;
+    consecutive_failures: number;
+    reconnects: number;
+    last_error: string | null;
+    last_success_at: number | null;
+    next_retry_delay_seconds: number;
+    poll_interval_seconds: number;
+  };
+}
+
+export interface AppSettings {
+  default_symbol: string;
+  default_interval: string;
+  poll_interval_seconds: number;
+  stale_after_seconds: number;
+}

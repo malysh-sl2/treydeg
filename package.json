@@ -1,0 +1,15 @@
+{
+  "name": "crypto-ai-scalper-pro",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "Crypto AI Scalper Pro — personal quantitative research platform (paper trading only)",
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "dev": "bash scripts/start.sh",
+    "typecheck": "npm run typecheck --prefix frontend && npm run typecheck --prefix desktop",
+    "test": "bash scripts/run_tests.sh",
+    "test:backend": "cd backend && .venv/bin/python -m pytest -q",
+    "test:frontend": "npm test --prefix frontend -- --run",
+    "build": "npm run build --prefix frontend && npm run build --prefix desktop"
+  }
+}

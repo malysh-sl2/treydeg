@@ -1,0 +1,44 @@
+# PROJECT_STATE.md — Фактичний стан системи
+
+Оновлено: **2026-12-21** (сесія 1). Версія програми: **0.1.0-dev** (Етапи 00–02 реалізовано; живі частини — UNVERIFIED/BLOCKED у sandbox).
+
+## Поточний етап
+
+- **Етап 00 (Аудит середовища):** **завершено** (усі 6 вимог VERIFIED).
+- **Етап 01 (Фундамент):** **реалізовано та протестовано** (37 pytest + 12 vitest + 2 typecheck — пройдено). SYS-013 (запуск Electron-вікна) — код готовий, виконання BLOCKED без GUI.
+- **Етап 02 (Binance Spot 5 монет):** **реалізовано та протестовано** (код + мок-тести); **живі дані — BLOCKED** у sandbox (KI-01) → BINANCE-007 `UNVERIFIED` до `DIAGNOSTICS.bat` на ПК.
+
+## Що фактично працює (перевірено командами в цій сесії)
+
+- `PROJECT_SPEC.md` — повна специфікація V3.0 (розділи 00–69), 170 052 байти.
+- Усі документи Етапу 00 + `docs/architecture/DECISIONS.md`.
+- **Тести:** backend `37 passed`; frontend `12 passed` + `tsc` strict без помилок; desktop `tsc` без помилок; `scripts/run_tests.sh` → ALL TESTS PASSED.
+- **Живі API-перевірки:** health 200; без токена 401; чужий Origin 403; symbols/prices/candles/settings/system — відповідають; ціни чесно `no_data` при заблокованому Binance.
+- **Збірки:** `frontend/dist` (vite build OK), `desktop/dist` (main.js, preload.js).
+- **Прев'ю:** backend (8420) + vite dev (5173) запущено; проксі `/api` працює.
+
+## Що НЕ перевірено / заблоковано
+
+| Що | Статус | Причина |
+|---|---|---|
+| Живі дані Binance API | **BLOCKED (sandbox) / UNVERIFIED** | Мережа sandbox лише github/npm/pypi |
+| Запуск Electron GUI | **BLOCKED (sandbox)** | Немає дисплея/X11 |
+| Windows-збірка, NSIS Installer | **BLOCKED (sandbox)** | Linux; планується на ПК |
+| GPU/CUDA/PyTorch SM 12.0 | **UNVERIFIED** | Немає GPU у sandbox; ПК недоступний |
+| Тривалі soak-тести 1–72 год | **NOT STARTED** | Потребують реального часу роботи |
+
+## Ключові архітектурні рішення (сесія 1)
+
+- Backend: Python 3.11 + FastAPI + uvicorn; слухає лише `127.0.0.1`; session-token автентифікація; перевірка Origin.
+- Frontend: React 18 + TypeScript (strict) + Vite; Zustand; Lightweight Charts; Lucide; тема за палітрою розділу 48; UI українською.
+- Desktop: Electron (contextIsolation, sandbox, без nodeIntegration), запускає backend як дочірній процес.
+- Дані користувача: окремий каталог даних (`%APPDATA%/CryptoAIScalperPro` на Windows; `CAI_DATA_DIR` як override), не каталог встановлення.
+- Гроші (майбутні етапи): Decimal, double-entry ledger — поки не реалізовано (Етап 03).
+
+## Стан матриці вимог
+
+Див. `REQUIREMENTS_MATRIX.md`. Підсумок на кінець сесії 1 — у `PROGRESS.md` (розділ «Статус матриці»).
+
+## Гілка
+
+`arena/629bb475-treydeg` (від `d00e1a67a08697333c3512dc8b8c3390ca8f5f04`).

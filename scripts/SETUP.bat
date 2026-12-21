@@ -1,0 +1,70 @@
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions
+title Crypto AI Scalper Pro — SETUP
+cd /d "%~dp0.."
+
+echo ============================================================
+echo   CRYPTO AI SCALPER PRO — ВСТАНОВЛЕННЯ ЗАЛЕЖНОСТЕЙ
+echo   (локально, без змін глобальних налаштувань)
+echo ============================================================
+echo.
+
+set "FAILED=0"
+
+where python >nul 2>nul
+if errorlevel 1 (
+  echo [ПОМИЛКА] Python не знайдено. Встановіть Python 3.11+ з python.org.
+  set "FAILED=1"
+) else (
+  echo [OK] Python знайдено:
+  python --version
+)
+
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [ПОМИЛКА] Node.js не знайдено. Встановіть Node.js 22.x.
+  set "FAILED=1"
+) else (
+  echo [OK] Node.js знайдено:
+  node --version
+)
+
+if "%FAILED%"=="1" echo. & echo Встановлення зупинено вищеописаними помилками. & pause & exit /b 1
+
+echo.
+echo [1/3] Python virtual environment + backend dependencies...
+if not exist "backend\.venv" (
+  python -m venv backend\.venv
+  if errorlevel 1 echo [ПОМИЛКА] Не вдалося створити venv & pause & exit /b 1
+)
+call backend\.venv\Scripts\activate.bat
+python -m pip install --quiet --upgrade pip
+python -m pip install --quiet -r backend\requirements.txt
+if errorlevel 1 echo [ПОМИЛКА] Не вдалося встановити backend-залежності & pause & exit /b 1
+echo [OK] Backend залежності встановлено.
+
+echo.
+echo [2/3] Frontend dependencies...
+pushd frontend
+call npm install --no-audit --no-fund
+if errorlevel 1 popd & echo [ПОМИЛКА] npm install frontend failed & pause & exit /b 1
+popd
+echo [OK] Frontend залежності встановлено.
+
+echo.
+echo [3/3] Desktop (Electron) dependencies...
+pushd desktop
+set "ELECTRON_SKIP_BINARY_DOWNLOAD="
+if not "%CAI_SKIP_ELECTRON_BINARY%"=="1" set "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
+call npm install --no-audit --no-fund
+if errorlevel 1 popd & echo [ПОМИЛКА] npm install desktop failed & pause & exit /b 1
+popd
+echo [OK] Desktop залежності встановлено.
+
+echo.
+echo ============================================================
+echo   ВСТАНОВЛЕННЯ ЗАВЕРШЕНО. Наступний крок: scripts\START.bat
+echo ============================================================
+pause
+endlocal
