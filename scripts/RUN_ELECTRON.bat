@@ -20,6 +20,12 @@ if not exist "desktop\dist\main.js" (
   pause
   exit /b 1
 )
+if not exist "desktop\node_modules\electron\dist\electron.exe" (
+  echo [ПОМИЛКА] Файл dist\electron.exe відсутній - бінарник не завантажено.
+  echo          Запустіть scripts\FIX_ELECTRON.bat, а потім повторіть цей скрипт.
+  pause
+  exit /b 1
+)
 pushd desktop
 node -e "require('electron')" >nul 2>&1
 set "CHK=%ERRORLEVEL%"

@@ -179,26 +179,30 @@ def test_fix_electron_bat_guards():
     assert "RUN_ELECTRON.bat" in text, "must point at the next step"
 
 
-def test_fix_electron_v3_policy_bypass():
-    """FIX_ELECTRON must bypass npm allowScripts policy and verify startup.
+def test_fix_electron_v4_multi_attempt():
+    """FIX_ELECTRON v4: path.txt is the success criterion, not exit code 0.
 
-    npm 11 blocks electron's postinstall ('node install.js') unless approved,
-    so the binary never downloads (user log: 'added 2 packages in 1s' plus
-    the allowScripts warning). The script must approve the policy AND run
-    install.js directly, with an ELECTRON_MIRROR fallback.
+    Regression for the v3 failure mode: install.js exited 0 without writing
+    path.txt and the mirror attempt was skipped. v4 must (1) treat only
+    path.txt/exe presence as success, (2) bypass npm allowScripts by running
+    install.js directly, (3) fall back to a raw curl+tar zip download that
+    does not involve install.js at all, and (4) dump diagnostics on failure.
     """
     text = (REPO_ROOT / "scripts" / "FIX_ELECTRON.bat").read_text(encoding="utf-8")
+    # (1) success = path.txt, checked before goto :verify
+    assert 'if exist "desktop\\node_modules\\electron\\path.txt" goto :verify' in text
     assert "npm install-scripts approve electron" in text, "must approve the policy"
-    assert "node node_modules\\electron\\install.js" in text, (
-        "must run install.js directly, bypassing npm script blocking"
-    )
+    # (2) direct install.js with mirror retry
+    assert "node node_modules\\electron\\install.js" in text
     assert "ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/" in text
-    assert "path.txt" in text, "must verify the file install.js writes"
-    assert 'node -e "require(\'electron\')"' in text, "must verify actual startup"
-    # delayed expansion required: CHK is set inside a parenthesized block
-    assert "EnableDelayedExpansion" in text
-    assert 'set "CHK=!ERRORLEVEL!"' in text
-    # RUN_ELECTRON must use the same functional check, not just folder existence
+    # (3) raw zip fallback: dynamic version, curl, tar, no-newline path.txt
+    assert "curl -L --fail" in text, "must download the zip directly"
+    assert "tar -xf" in text, "must extract without install.js"
+    assert "WriteAllText" in text, "must write path.txt without trailing newline"
+    assert "for /f" in text and "package.json" in text, "must detect electron version"
+    # (4) failure diagnostics
+    assert "ДІАГНОСТИКА" in text or "діагностика" in text.lower()
+    # RUN_ELECTRON must check the actual exe, not just folder existence
     run_text = (REPO_ROOT / "scripts" / "RUN_ELECTRON.bat").read_text(encoding="utf-8")
-    assert 'node -e "require(\'electron\')"' in run_text
+    assert "dist\\electron.exe" in run_text, "must check electron.exe exists"
     assert "FIX_ELECTRON.bat" in run_text, "must point at the fix script"
