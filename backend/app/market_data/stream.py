@@ -2,22 +2,43 @@
 
 Design notes (spec sections 11/12/68):
 - The stream periodically fetches bookTicker + 24hr ticker for the registered
-  symbols. Each successful update records a local receive timestamp.
+  symbols. Each accepted update records a LOCAL receive timestamp.
+- Freshness basis: the Spot bookTicker REST endpoint does not provide an
+  exchange event time, so ages are computed from local receive time only.
+  That local fetch age is NOT confirmed market-event freshness (audit
+  AUD-DATA-001); API responses expose `freshness_basis =
+  "local_receive_time"` to make the limitation explicit. When a source does
+  provide an event time, it is stored separately in `event_time_ms`.
 - Data older than `stale_after_seconds` is reported as STALE — we never
   substitute fake prices for missing ones (spec section 66).
-- Failures trigger exponential backoff (1s, 2s, 4s ... capped) — automatic
-  reconnection without hammering the API.
-- A bid>ask quote is rejected as inconsistent (data quality gate) and does
-  not overwrite the last good quote.
+- Any bad cycle (transport error, malformed payload, unexpected parser
+  exception) is logged and handled with exponential backoff (1s, 2s, 4s ...
+  capped) — the background task survives every single bad cycle and recovers
+  on the next valid response (audit AUD-STREAM-001).
+- Data-quality gate: bid>ask or an incomplete quote is rejected and the last
+  known-good quote is kept. A cycle counts as successful ONLY when every
+  symbol passed the gate (full valid set, audit AUD-STREAM-003); transport
+  success and accepted quotes are counted separately in `StreamStats`.
+- Aggregate status considers ALL registered symbols: a partially covered
+  stream (some symbols without any data) reports `degraded`, never fully
+  `connected` (audit AUD-STREAM-002). Per-symbol detail stays available via
+  `freshness_report()`.
+
+Aggregate status rule (documented, worst state wins):
+  1. every symbol connected                        -> "connected"
+  2. no symbol has data at all                     -> "disconnected" if any
+     cycle failed so far, otherwise "no_data"
+  3. any symbol older than 3x stale_after          -> "disconnected"
+  4. any symbol older than stale_after             -> "stale"
+  5. some symbols have data, others never received -> "degraded"
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -37,6 +58,9 @@ CONNECTION_CONNECTED = "connected"
 CONNECTION_STALE = "stale"
 CONNECTION_DISCONNECTED = "disconnected"
 CONNECTION_NO_DATA = "no_data"
+CONNECTION_DEGRADED = "degraded"
+
+FRESHNESS_BASIS = "local_receive_time"
 
 
 @dataclass
@@ -52,8 +76,9 @@ class SymbolQuote:
     bid_qty: Decimal | None = None
     ask_qty: Decimal | None = None
     spread: dict[str, Decimal] | None = None
-    received_at: float | None = None  # local monotonic-ish wall time (epoch)
-    event_time_ms: int | None = None  # exchange event time if provided
+    received_at: float | None = None  # LOCAL receive time (epoch, wall clock)
+    event_time_ms: int | None = None  # exchange event time when the source
+    # provides one; None for Spot bookTicker (no timestamp in payload)
     inconsistent_quote: bool = False
 
     def age_seconds(self, now: float | None = None) -> float | None:
@@ -67,7 +92,9 @@ class StreamStats:
     cycles: int = 0
     successful_cycles: int = 0
     failed_cycles: int = 0
-    rejected_quotes: int = 0
+    quotes_fetched: int = 0  # transport-level success (HTTP + parse ok)
+    quotes_accepted: int = 0  # passed the data-quality gate and was published
+    rejected_quotes: int = 0  # quality-gate rejections (kept last good quote)
     last_error: str | None = None
     last_success_at: float | None = None
     consecutive_failures: int = 0
@@ -107,77 +134,73 @@ class MarketDataStream:
     def stale_after(self) -> float:
         return self._stale_after
 
+    @property
+    def poll_interval_seconds(self) -> float:
+        """Configured poll interval (distinct from the staleness threshold)."""
+        return self._poll_interval
+
     def get_quote(self, symbol: str) -> SymbolQuote | None:
         return self._quotes.get(symbol)
 
     def get_stats(self) -> StreamStats:
         return self._stats
 
-    def connection_status(self, now: float | None = None) -> str:
-        """Aggregate connection status for the whole stream."""
-        now = now or time.time()
-        quotes = list(self._quotes.values())
-        if all(q.received_at is None for q in quotes):
-            if self._stats.failed_cycles > 0:
-                return CONNECTION_DISCONNECTED
+    def _symbol_status(self, quote: SymbolQuote, now: float) -> str:
+        """Per-symbol status from LOCAL receive age (see module docstring)."""
+        age = quote.age_seconds(now)
+        if age is None:
             return CONNECTION_NO_DATA
-        ages = [q.age_seconds(now) for q in quotes if q.received_at is not None]
-        if not ages:
-            return CONNECTION_NO_DATA
-        worst = max(a for a in ages if a is not None)
-        if worst > self._stale_after * 3:
+        if age > self._stale_after * 3:
             return CONNECTION_DISCONNECTED
-        if worst > self._stale_after:
+        if age > self._stale_after:
             return CONNECTION_STALE
         return CONNECTION_CONNECTED
 
+    def connection_status(self, now: float | None = None) -> str:
+        """Aggregate status over ALL registered symbols.
+
+        Rule documented in the module docstring: worst state wins; partial
+        coverage (some symbols with data, others never received any) is
+        `degraded`, never fully `connected` (audit AUD-STREAM-002).
+        """
+        now = now or time.time()
+        statuses = [self._symbol_status(q, now) for q in self._quotes.values()]
+        if all(s == CONNECTION_CONNECTED for s in statuses):
+            return CONNECTION_CONNECTED
+        if all(s == CONNECTION_NO_DATA for s in statuses):
+            if self._stats.failed_cycles > 0:
+                return CONNECTION_DISCONNECTED
+            return CONNECTION_NO_DATA
+        if CONNECTION_DISCONNECTED in statuses:
+            return CONNECTION_DISCONNECTED
+        if CONNECTION_STALE in statuses:
+            return CONNECTION_STALE
+        if CONNECTION_NO_DATA in statuses:
+            return CONNECTION_DEGRADED
+        return CONNECTION_DEGRADED  # defensive: mixed residual states
+
     def freshness_report(self, now: float | None = None) -> dict[str, Any]:
-        """Per-symbol age and status — used by /api/market endpoints."""
+        """Per-symbol age and status — used by /api/market endpoints.
+
+        `freshness_basis` states explicitly that age comes from local receive
+        time, not from a confirmed exchange event time (audit AUD-DATA-001).
+        """
         now = now or time.time()
         report: dict[str, Any] = {}
         for symbol, quote in self._quotes.items():
-            age = quote.age_seconds(now)
-            if age is None:
-                status = CONNECTION_NO_DATA
-            elif age > self._stale_after * 3:
-                status = CONNECTION_DISCONNECTED
-            elif age > self._stale_after:
-                status = CONNECTION_STALE
-            else:
-                status = CONNECTION_CONNECTED
             report[symbol] = {
-                "age_seconds": age,
-                "status": status,
+                "age_seconds": quote.age_seconds(now),
+                "status": self._symbol_status(quote, now),
                 "stale_after_seconds": self._stale_after,
                 "inconsistent_quote": quote.inconsistent_quote,
+                "freshness_basis": FRESHNESS_BASIS,
             }
         return report
 
     # ------------------------------------------------------------------ cycle
 
-    async def poll_once(self) -> bool:
-        """Run one polling cycle over all symbols. Returns True on success."""
-        self._stats.cycles += 1
-        ok = 0
-        errors: list[str] = []
-        for symbol in self._symbols:
-            try:
-                book = await self._client.book_ticker(symbol)
-                ticker = await self._client.ticker_24hr(symbol)
-            except BinanceAPIError as exc:
-                errors.append(f"{symbol}: {exc}")
-                continue
-            await self._apply_quote(symbol, book, ticker)
-            ok += 1
-
-        if ok == len(self._symbols):
-            self._stats.successful_cycles += 1
-            self._stats.consecutive_failures = 0
-            self._stats.next_retry_delay = 0.0
-            self._stats.last_error = None
-            self._stats.last_success_at = time.time()
-            return True
-
+    def _register_failure(self, errors: list[str], fetched: int | None = None) -> None:
+        """Record a failed cycle and compute the backoff delay (never raises)."""
         self._stats.failed_cycles += 1
         self._stats.consecutive_failures += 1
         self._stats.last_error = "; ".join(errors)[:500]
@@ -188,33 +211,85 @@ class MarketDataStream:
         self._stats.next_retry_delay = delay
         if self._stats.consecutive_failures > 1:
             self._stats.reconnects += 1
+        fetched_part = (
+            f"{fetched}/{len(self._symbols)} fetched" if fetched is not None else "cycle error"
+        )
         logger.warning(
-            "market data cycle failed (%d/%d ok): %s; next retry in %.1fs",
-            ok,
-            len(self._symbols),
+            "market data cycle failed (%s): %s; next retry in %.1fs",
+            fetched_part,
             self._stats.last_error,
             delay,
         )
+
+    async def poll_once(self) -> bool:
+        """Run one polling cycle over all symbols.
+
+        Returns True only when EVERY symbol was fetched AND accepted by the
+        data-quality gate (a full valid set — audit AUD-STREAM-003).
+        Per-symbol errors (including malformed payloads, AUD-STREAM-001) are
+        caught here and turned into a failed cycle with backoff; they never
+        propagate out of this method.
+        """
+        self._stats.cycles += 1
+        fetched = 0
+        accepted = 0
+        errors: list[str] = []
+        for symbol in self._symbols:
+            try:
+                book = await self._client.book_ticker(symbol)
+                ticker = await self._client.ticker_24hr(symbol)
+                fetched += 1
+                if await self._apply_quote(symbol, book, ticker):
+                    accepted += 1
+                else:
+                    errors.append(f"{symbol}: rejected by data-quality gate")
+            except BinanceAPIError as exc:
+                # Includes BinanceDataError (malformed payload).
+                errors.append(f"{symbol}: {exc}")
+            except Exception as exc:  # noqa: BLE001 — one bad symbol must not kill the cycle
+                errors.append(f"{symbol}: unexpected {type(exc).__name__}: {exc}")
+
+        self._stats.quotes_fetched += fetched
+        self._stats.quotes_accepted += accepted
+
+        if accepted == len(self._symbols):
+            self._stats.successful_cycles += 1
+            self._stats.consecutive_failures = 0
+            self._stats.next_retry_delay = 0.0
+            self._stats.last_error = None
+            self._stats.last_success_at = time.time()
+            return True
+
+        self._register_failure(errors, fetched=fetched)
         return False
 
     async def _apply_quote(
         self, symbol: str, book: dict[str, Any], ticker: dict[str, Any]
-    ) -> None:
+    ) -> bool:
+        """Publish a quote if it passes the data-quality gate.
+
+        Returns True when accepted. A rejected quote (inconsistent bid>ask or
+        incomplete book) keeps the last known-good quote untouched, flags
+        `inconsistent_quote` and increments `stats.rejected_quotes`
+        (spec 11/66: no data substitution).
+        """
         bid: Decimal | None = book.get("bid_price")
         ask: Decimal | None = book.get("ask_price")
+        spread = compute_spread(bid, ask) if bid is not None and ask is not None else None
         quote = self._quotes[symbol]
-        spread = None
-        if bid is not None and ask is not None:
-            spread = compute_spread(bid, ask)
         now = time.time()
         async with self._lock:
-            if spread is None and bid is not None and ask is not None:
-                # Data-quality gate: bid>ask (or non-positive) — keep last good
-                # quote, mark inconsistency, do NOT publish a fake spread.
+            if bid is None or ask is None or spread is None:
+                # Quality gate: inconsistent (bid>ask / non-positive) or
+                # incomplete quote — do NOT publish, keep last good data.
                 quote.inconsistent_quote = True
                 self._stats.rejected_quotes += 1
-                logger.warning("rejected inconsistent quote for %s", symbol)
-                return
+                logger.warning(
+                    "rejected %s quote for %s (quality gate)",
+                    "inconsistent" if bid is not None and ask is not None else "incomplete",
+                    symbol,
+                )
+                return False
             quote.inconsistent_quote = False
             quote.bid = bid
             quote.ask = ask
@@ -224,9 +299,11 @@ class MarketDataStream:
             quote.last = ticker.get("last_price")
             quote.quote_volume = ticker.get("quote_volume")
             quote.price_change_percent = ticker.get("price_change_percent")
+            quote.event_time_ms = book.get("event_time_ms")
             quote.received_at = now
+            return True
 
-    # ------------------------------------------------------------------ loop
+    # -------------------------------------------------------------------- loop
 
     async def _run(self) -> None:
         logger.info(
@@ -237,7 +314,13 @@ class MarketDataStream:
         )
         while self._running:
             started = time.monotonic()
-            success = await self.poll_once()
+            try:
+                success = await self.poll_once()
+            except Exception as exc:  # noqa: BLE001 — last-resort guard: a crashed
+                # cycle must never kill the background task (AUD-STREAM-001).
+                logger.exception("market data cycle crashed; stream stays alive")
+                self._register_failure([f"cycle crashed: {type(exc).__name__}: {exc}"])
+                success = False
             elapsed = time.monotonic() - started
             if success:
                 sleep_for = max(0.0, self._poll_interval - elapsed)

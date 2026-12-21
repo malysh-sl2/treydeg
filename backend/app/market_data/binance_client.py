@@ -27,6 +27,50 @@ class BinanceAPIError(Exception):
         self.status_code = status_code
 
 
+class BinanceDataError(BinanceAPIError):
+    """Response failed schema/field validation (controlled data error).
+
+    Raised instead of leaking KeyError/InvalidOperation out of the parsers so
+    the polling loop can log it, back off and retry instead of dying
+    (audit AUD-STREAM-001). status_code stays None: the HTTP call succeeded;
+    the payload itself was malformed.
+    """
+
+
+# Binance event/transaction time fields (milliseconds since epoch, UTC).
+EVENT_TIME_KEYS = ("E", "T", "transactTime", "eventTime")
+# Values below this are treated as epoch SECONDS and normalized to ms.
+_EVENT_TIME_S_TO_MS_THRESHOLD = 10**12
+
+
+def extract_event_time_ms(data: dict[str, Any]) -> int | None:
+    """Best-effort exchange event/transaction time in milliseconds (UTC).
+
+    Spot bookTicker does not include any timestamp field; then this returns
+    None and freshness MUST fall back to local receive time — the local fetch
+    age is explicitly NOT confirmed market-event freshness (spec 12/60,
+    audit AUD-DATA-001). If the source does provide one of EVENT_TIME_KEYS it
+    is normalized: values < 10**12 are epoch seconds, otherwise milliseconds.
+    A present-but-garbage value raises BinanceDataError (never invented).
+    """
+    for key in EVENT_TIME_KEYS:
+        if key not in data or data[key] is None:
+            continue
+        value = data[key]
+        if isinstance(value, bool):
+            raise BinanceDataError(f"Malformed event time field {key!r}: {value!r}")
+        try:
+            raw = int(value) if isinstance(value, (int, float)) else int(str(value).strip())
+        except (TypeError, ValueError) as exc:
+            raise BinanceDataError(
+                f"Malformed event time field {key!r}: {value!r}"
+            ) from exc
+        if raw < 0:
+            raise BinanceDataError(f"Negative event time field {key!r}: {value!r}")
+        return raw * 1000 if raw < _EVENT_TIME_S_TO_MS_THRESHOLD else raw
+    return None
+
+
 class BinancePublicClient:
     """Minimal async client for public Binance Spot market data."""
 
@@ -68,27 +112,49 @@ class BinancePublicClient:
         return True
 
     async def book_ticker(self, symbol: str) -> dict[str, Any]:
-        """GET /api/v3/ticker/bookTicker — best bid/ask for one symbol."""
+        """GET /api/v3/ticker/bookTicker — best bid/ask for one symbol.
+
+        Spot bookTicker payload carries no timestamp, so `event_time_ms` is
+        None unless the source includes an event/transaction time field (see
+        `extract_event_time_ms`). Malformed payloads raise BinanceDataError
+        instead of leaking KeyError/InvalidOperation (audit AUD-STREAM-001).
+        """
         data = await self._get("/api/v3/ticker/bookTicker", {"symbol": symbol})
-        return {
-            "symbol": data["symbol"],
-            "bid_price": Decimal(data["bidPrice"]),
-            "bid_qty": Decimal(data["bidQty"]),
-            "ask_price": Decimal(data["askPrice"]),
-            "ask_qty": Decimal(data["askQty"]),
-        }
+        if not isinstance(data, dict):
+            raise BinanceDataError(
+                f"bookTicker for {symbol} is not an object: {type(data).__name__}"
+            )
+        try:
+            parsed: dict[str, Any] = {
+                "symbol": data["symbol"],
+                "bid_price": Decimal(str(data["bidPrice"])),
+                "bid_qty": Decimal(str(data["bidQty"])),
+                "ask_price": Decimal(str(data["askPrice"])),
+                "ask_qty": Decimal(str(data["askQty"])),
+            }
+        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+            raise BinanceDataError(f"Malformed bookTicker for {symbol}: {exc}") from exc
+        parsed["event_time_ms"] = extract_event_time_ms(data)
+        return parsed
 
     async def ticker_24hr(self, symbol: str) -> dict[str, Any]:
         """GET /api/v3/ticker/24hr — 24h statistics for one symbol."""
         data = await self._get("/api/v3/ticker/24hr", {"symbol": symbol})
-        return {
-            "symbol": data["symbol"],
-            "last_price": Decimal(data["lastPrice"]),
-            "price_change_percent": Decimal(data["priceChangePercent"]),
-            "quote_volume": Decimal(data["quoteVolume"]),
-            "high_price": Decimal(data["highPrice"]),
-            "low_price": Decimal(data["lowPrice"]),
-        }
+        if not isinstance(data, dict):
+            raise BinanceDataError(
+                f"ticker_24hr for {symbol} is not an object: {type(data).__name__}"
+            )
+        try:
+            return {
+                "symbol": data["symbol"],
+                "last_price": Decimal(str(data["lastPrice"])),
+                "price_change_percent": Decimal(str(data["priceChangePercent"])),
+                "quote_volume": Decimal(str(data["quoteVolume"])),
+                "high_price": Decimal(str(data["highPrice"])),
+                "low_price": Decimal(str(data["lowPrice"])),
+            }
+        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+            raise BinanceDataError(f"Malformed ticker_24hr for {symbol}: {exc}") from exc
 
     async def klines(
         self, symbol: str, interval: str, limit: int = 200

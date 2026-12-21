@@ -89,3 +89,35 @@
 ## Наступне
 
 Див. `NEXT_TASK.md`: підтвердження живої Binance-інтеграції на ПК, потім Етап 03 (фінансовий журнал) за Quality Gate.
+
+---
+
+## Сесія 2 — 2026-12-21 (усунення знахідок незалежного аудиту)
+
+Джерело завдання: незалежний аудит гілки HEAD `76866f4` (10 знахідок: AUD-SEC-001/002, AUD-START-001, AUD-STREAM-001/002/003, AUD-API-001, AUD-DATA-001, AUD-DESKTOP-001, AUD-MATRIX-001). Симптом користувача: `START.bat` не дочекався backend («Backend не відповідає за 15 с»).
+
+### Що зроблено
+1. **START.bat (AUD-START-001):** `cd /d backend &&` перед uvicorn (пакет `app` у `backend/app`); прапорець раннього вихіду дочірнього процесу + `& pause` (вікно з помилкою лишається); `MAX_TRIES=30` узгоджено з повідомленням; статичний pytest-огляд скрипта.
+2. **Electron безпека:** `preload.ts` — з bridge прибрано `getBackendInfo` (токен більше не потрапляє у renderer); `navigation_guard.ts` — точний `URL.origin`-allowlist замість `startsWith` (userinfo/чужі хости/порти/схеми блокуються).
+3. **Стійкість потоку даних:** `BinanceDataError` для malformed-відповідей; перехоплення винятків у `poll_once` і `_run` (фонова задача вмирає лише за cancel); відновлення на наступній валідній відповіді.
+4. **Статуси:** агрегація по всіх символах → `degraded` при частковому покритті; якісний гейт окремо від транспорту (`quotes_fetched`/`quotes_accepted`; повний валідний набір = єдиний успішний цикл).
+5. **Час:** `event_time_ms` (null для Spot bookTicker) проти `received_at_utc`; `freshness_basis: local_receive_time` у API; DATA-004 → `NOT_STARTED`.
+6. **API:** `poll_interval_seconds` ≠ `stale_after_seconds` (різні поля).
+7. **Нагляд backend (Electron):** `RestartPolicy` (backoff, макс. 5 спроб, діалог після вичерпання).
+8. **Матриця:** зведення перераховано з CSV (01–02 = 28; TESTED 17; NOT_STARTED 11; разом 55), застарілу таблицю видалено, `DATA-004` → NOT_STARTED; охоронний тест `test_repo_consistency.py`.
+
+### Фактичні результати тестів (сесія 2)
+| Команда | Результат |
+|---|---|
+| `backend: python -m pytest -q` | **66 passed** |
+| `frontend: tsc --noEmit` | **0 помилок** (strict) |
+| `frontend: vitest run` | **12 passed** |
+| `desktop: tsc --noEmit` | **0 помилок** |
+| `desktop: npm test` (node --test) | **13 passed** |
+| `frontend: vite build` | OK (324.07 KB JS) |
+| `desktop: tsc -p` (build) | OK |
+| `scripts/run_tests.sh` | **ALL TESTS PASSED** |
+
+**Живі перевірки (сесія 2):** запуск `cd backend && .venv/.../uvicorn app.main:app` → health 200; system/status 401 без токена, 200 з токеном; поля `poll_interval_seconds=5.0`, `stale_after_seconds=5.0`, `freshness_basis=local_receive_time`, `quotes_fetched/accepted`; `prices/BTCUSDT` чесно `no_data` (Binance BLOCKED).
+
+**Не перевірено (чесно):** реальний запуск `.bat`/Electron на Windows 11 — UNVERIFIED до підтвердження користувачем; живі котирування Binance — BLOCKED у sandbox; Етапи 03+ (фінансове ядро, risk, ML) — NOT_STARTED, аудит-фікси їх не стосуються.

@@ -65,4 +65,5 @@ export const STATUS_LABEL_UA: Record<string, string> = {
   stale: "Дані застаріли",
   disconnected: "Відключено",
   no_data: "Немає даних",
+  degraded: "Частково",
 };

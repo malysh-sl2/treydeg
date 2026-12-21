@@ -152,7 +152,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "last_error": stats.last_error,
                 "last_success_at": stats.last_success_at,
                 "next_retry_delay_seconds": stats.next_retry_delay,
-                "poll_interval_seconds": stream.stale_after,
+                # Actual poll interval and staleness threshold are DISTINCT
+                # values (audit AUD-API-001).
+                "poll_interval_seconds": stream.poll_interval_seconds,
+                "stale_after_seconds": stream.stale_after,
+                # Freshness comes from local receive time; Spot bookTicker
+                # provides no exchange event time (audit AUD-DATA-001).
+                "freshness_basis": "local_receive_time",
+                "quotes_fetched": stats.quotes_fetched,
+                "quotes_accepted": stats.quotes_accepted,
             },
         }
 
@@ -204,6 +212,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "spread_bps": _dec_to_str(quote.spread["bps"]) if quote.spread else None,
                 "quote_volume_24h": _dec_to_str(quote.quote_volume),
                 "price_change_percent_24h": _dec_to_str(quote.price_change_percent),
+                # Separate time axes (audit AUD-DATA-001): exchange event time
+                # when the source provides one (None for Spot bookTicker) vs
+                # local receive time. Local age is NOT confirmed event freshness.
+                "event_time_ms": quote.event_time_ms,
                 "received_at_utc": quote.received_at,
                 "inconsistent_quote": quote.inconsistent_quote,
             },

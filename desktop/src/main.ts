@@ -11,11 +11,13 @@
  * NO trading functionality, NO exchange keys (spec section 56).
  */
 
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { spawn, type ChildProcess } from "child_process";
 import { randomBytes } from "crypto";
 import { existsSync } from "fs";
 import path from "path";
+import { defaultAllowedOrigins, isNavigationAllowed } from "./navigation_guard";
+import { RestartPolicy } from "./restart_policy";
 
 const BACKEND_PORT = Number(process.env.CAI_BACKEND_PORT ?? 8420);
 const SESSION_TOKEN = randomBytes(32).toString("base64url");
@@ -24,6 +26,19 @@ const isDev = !app.isPackaged;
 let backendProcess: ChildProcess | null = null;
 let mainWindow: BrowserWindow | null = null;
 let backendReady = false;
+
+// Supervised backend restart (audit AUD-DESKTOP-001): bounded retries with
+// exponential backoff; a run that stayed healthy for STABLE_UPTIME_MS resets
+// the budget so a long-lived backend always gets a fresh one.
+const STABLE_UPTIME_MS = 30_000;
+const restartPolicy = new RestartPolicy({
+  maxAttempts: 5,
+  baseDelayMs: 1000,
+  maxDelayMs: 30000,
+});
+let shuttingDown = false;
+let restartTimer: NodeJS.Timeout | null = null;
+let backendStartedAt = 0;
 
 function backendBaseUrl(): string {
   return `http://127.0.0.1:${BACKEND_PORT}`;
@@ -69,6 +84,7 @@ function startBackend(): void {
     },
   );
 
+  backendStartedAt = Date.now();
   backendProcess.stdout?.on("data", (chunk: Buffer) => {
     console.log(`[backend] ${chunk.toString().trimEnd()}`);
   });
@@ -79,7 +95,56 @@ function startBackend(): void {
     console.log(`[backend] exited with code ${code}`);
     backendProcess = null;
     backendReady = false;
+    if (shuttingDown) return; // intentional shutdown — no restart
+    handleBackendExit(code);
   });
+}
+
+/** Decide between a bounded restart and an explicit recoverable error. */
+function handleBackendExit(code: number | null): void {
+  if (Date.now() - backendStartedAt >= STABLE_UPTIME_MS) {
+    restartPolicy.recordSuccess(); // long-lived run: fresh retry budget
+  }
+  const decision = restartPolicy.recordExit();
+  if (decision.action === "restart") {
+    console.warn(
+      `[main] backend exited (code ${code}); restart #${decision.attempt} in ${decision.delayMs}ms`,
+    );
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      startBackend();
+      void waitForBackend().then((ok) => {
+        backendReady = ok;
+        if (ok) console.log("[main] backend recovered");
+        else console.error("[main] backend not ready after restart");
+      });
+    }, decision.delayMs);
+    return;
+  }
+  console.error("[main] backend restart attempts exhausted");
+  void offerBackendRestart();
+}
+
+/** Exhausted retries: surface an explicit recoverable error (audit AUD-DESKTOP-001). */
+async function offerBackendRestart(): Promise<void> {
+  if (!mainWindow) return;
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "error",
+    buttons: ["Перезапустити backend", "Залишитись без backend"],
+    defaultId: 0,
+    cancelId: 1,
+    title: "Crypto AI Scalper Pro",
+    message: "Python backend аварійно завершився і не відновився після кількох спроб.",
+    detail:
+      "Допоки backend недоступний, UI показуватиме «недоступний». Можна спробувати перезапустити зараз.",
+  });
+  if (response === 0) {
+    restartPolicy.reset();
+    startBackend();
+    void waitForBackend().then((ok) => {
+      backendReady = ok;
+    });
+  }
 }
 
 async function waitForBackend(timeoutMs = 20000): Promise<boolean> {
@@ -122,12 +187,11 @@ function createWindow(): void {
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    const allowed = [
-      backendBaseUrl(),
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
-    ];
-    if (!allowed.some((base) => url.startsWith(base))) {
+    // Exact-origin allowlist (audit AUD-SEC-002): parse the URL and compare
+    // scheme/host/port precisely — prefix checks accept userinfo bypasses
+    // like http://127.0.0.1:8420@attacker.example/.
+    const allowed = defaultAllowedOrigins(backendBaseUrl());
+    if (!isNavigationAllowed(url, { allowedOrigins: allowed })) {
       event.preventDefault();
     }
   });
@@ -146,7 +210,9 @@ function createWindow(): void {
   });
 }
 
-// --- IPC: expose backend info only to our own windows --------------------
+// --- IPC: backend info for our own windows -------------------------------
+// The token in this response is consumed ONLY by the preload (isolated
+// world); the public bridge never returns it to page JS (audit AUD-SEC-001).
 ipcMain.handle("cai:get-backend-info", (event) => {
   const sender = event.sender;
   if (!mainWindow || sender !== mainWindow.webContents) {
@@ -191,6 +257,11 @@ if (!gotLock) {
   });
 
   app.on("before-quit", () => {
+    shuttingDown = true;
+    if (restartTimer) {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+    }
     if (backendProcess && backendProcess.pid) {
       backendProcess.kill();
       backendProcess = null;

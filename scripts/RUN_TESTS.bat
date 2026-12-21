@@ -47,7 +47,7 @@ if not exist "frontend\node_modules" (
 )
 
 echo.
-echo [3/3] Desktop typecheck...
+echo [3/3] Desktop typecheck + tests...
 if not exist "desktop\node_modules\typescript" (
   echo [ПРОПУЩЕНО] desktop\node_modules відсутні - запустіть SETUP.bat
   set "FAILED=1"
@@ -57,7 +57,12 @@ if not exist "desktop\node_modules\typescript" (
   if errorlevel 1 (
     set "FAILED=1"
   ) else (
-    echo [OK] Desktop typecheck пройдено.
+    call npm test
+    if errorlevel 1 (
+      set "FAILED=1"
+    ) else (
+      echo [OK] Desktop тести пройдено.
+    )
   )
   popd
 )

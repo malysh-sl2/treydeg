@@ -15,6 +15,7 @@ const symbols: SymbolInfo[] = [
     status: "connected",
     stale_after_seconds: 5,
     inconsistent_quote: false,
+    freshness_basis: "local_receive_time",
   },
   {
     symbol: "ETHUSDT",
@@ -26,6 +27,7 @@ const symbols: SymbolInfo[] = [
     status: "stale",
     stale_after_seconds: 5,
     inconsistent_quote: false,
+    freshness_basis: "local_receive_time",
   },
 ];
 
@@ -44,6 +46,7 @@ const prices: Record<string, PriceResponse> = {
       spread_bps: "0.0238095",
       quote_volume_24h: "1234567.89",
       price_change_percent_24h: "1.25",
+      event_time_ms: null,
       received_at_utc: 1766347200,
       inconsistent_quote: false,
     },
@@ -52,6 +55,7 @@ const prices: Record<string, PriceResponse> = {
       status: "connected",
       stale_after_seconds: 5,
       inconsistent_quote: false,
+      freshness_basis: "local_receive_time",
     },
   },
   ETHUSDT: {
@@ -63,6 +67,7 @@ const prices: Record<string, PriceResponse> = {
       status: "stale",
       stale_after_seconds: 5,
       inconsistent_quote: false,
+      freshness_basis: "local_receive_time",
     },
   },
 };

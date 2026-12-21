@@ -1,0 +1,133 @@
+"""Repository consistency guards (audit AUD-MATRIX-001, AUD-START-001).
+
+- REQUIREMENTS_MATRIX.md summary numbers must match requirements.csv exactly
+  (the test fails on any drift between the human and machine sources).
+- DATA-004 (duplicate/gap detection) may not claim TESTED/VERIFIED without
+  an actual duplicate/gap test present in backend/tests.
+- START.bat must launch uvicorn from the backend directory and keep its
+  timeout message consistent with the real retry budget (static check; a
+  real Windows run stays USER-verified — see KNOWN_ISSUES).
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+STATUS_COLUMNS = ("VERIFIED", "TESTED", "IN_PROGRESS", "BLOCKED", "DEFERRED", "NOT_STARTED")
+
+
+def load_requirements() -> list[dict[str, str]]:
+    raw = (REPO_ROOT / "requirements.csv").read_text(encoding="utf-8")
+    lines = [line for line in raw.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    return list(csv.DictReader(lines))
+
+
+def group_of(stage: str) -> str:
+    stage = stage.strip()
+    if stage == "00":
+        return "00"
+    if stage in ("01", "02"):
+        return "01–02"
+    if stage.isdigit() and 3 <= int(stage) <= 14:
+        return "03–14"
+    return "P1–P3"
+
+
+def expected_summary(rows: list[dict[str, str]]) -> dict[str, dict[str, int]]:
+    groups: dict[str, dict[str, int]] = {}
+    for row in rows:
+        group = group_of(row["stage"])
+        counts = groups.setdefault(group, {"Всього": 0, **{s: 0 for s in STATUS_COLUMNS}})
+        counts["Всього"] += 1
+        status = row["status"].strip()
+        assert status in STATUS_COLUMNS, f"Unknown status {status!r} for {row['id']}"
+        counts[status] += 1
+    total = {key: 0 for key in ("Всього", *STATUS_COLUMNS)}
+    for counts in groups.values():
+        for key in total:
+            total[key] += counts[key]
+    groups["Разом"] = total
+    return groups
+
+
+def parse_md_summary() -> dict[str, dict[str, int]]:
+    raw = (REPO_ROOT / "REQUIREMENTS_MATRIX.md").read_text(encoding="utf-8")
+    section = raw.split("## Підсумок", 1)[1].split("\n---", 1)[0]
+    parsed: dict[str, dict[str, int]] = {}
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) != 8:
+            continue
+        label = cells[0].replace("*", "").strip()
+        label = re.sub(r"\s*\(P0\)\s*$", "", label)
+        if label in ("Етап",) or set(label) <= set("-: "):
+            continue
+        try:
+            values = [int(cell.replace("*", "").strip()) for cell in cells[1:]]
+        except ValueError:
+            continue
+        parsed[label] = dict(zip(("Всього", *STATUS_COLUMNS), values))
+    return parsed
+
+
+def test_matrix_summary_matches_requirements_csv():
+    rows = load_requirements()
+    assert len(rows) == 55, f"Expected 55 requirements, found {len(rows)}"
+    expected = expected_summary(rows)
+    actual = parse_md_summary()
+    assert actual, "Summary table not found under '## Підсумок' in REQUIREMENTS_MATRIX.md"
+    assert set(actual) == set(expected), (
+        f"Summary groups differ: md={sorted(actual)} csv={sorted(expected)}"
+    )
+    for group, expected_counts in expected.items():
+        assert actual[group] == expected_counts, (
+            f"Summary row {group!r} drifted from requirements.csv: "
+            f"md={actual[group]} csv={expected_counts}"
+        )
+    # Internal consistency: status columns must sum to the row total.
+    for group, counts in actual.items():
+        assert sum(counts[s] for s in STATUS_COLUMNS) == counts["Всього"], (
+            f"Statuses do not sum to total for group {group!r}: {counts}"
+        )
+
+
+def test_data004_requires_actual_duplicate_gap_tests():
+    """DATA-004 must not claim TESTED/VERIFIED without duplicate/gap tests."""
+    rows = {row["id"]: row for row in load_requirements()}
+    data004 = rows["DATA-004"]
+    status = data004["status"].strip()
+    if status not in ("TESTED", "VERIFIED"):
+        return  # honest status: not implemented yet (see limitations column)
+    tests_dir = REPO_ROOT / "backend" / "tests"
+    sources = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(tests_dir.glob("test_*.py"))
+    )
+    assert re.search(r"def test_\w*(duplicate|gap|dedup)", sources, re.IGNORECASE), (
+        "DATA-004 claims TESTED/VERIFIED but no duplicate/gap test exists "
+        "in backend/tests (audit AUD-MATRIX-001)"
+    )
+
+
+def test_start_bat_launches_backend_from_module_dir():
+    """AUD-START-001: uvicorn must run with cwd=backend (app package lives there)."""
+    text = (REPO_ROOT / "scripts" / "START.bat").read_text(encoding="utf-8")
+    assert "cd /d backend &&" in text, "START.bat must cd into backend before uvicorn"
+    assert "uvicorn app.main:app" in text
+    # Child window must stay open on early exit so the user sees the error.
+    assert "backend_exited.flag" in text, "START.bat must detect early child exit"
+    assert "& pause" in text
+
+
+def test_start_bat_timeout_message_matches_retry_budget():
+    """The advertised timeout must equal the actual retry budget (no '15 s' vs 50 loops)."""
+    text = (REPO_ROOT / "scripts" / "START.bat").read_text(encoding="utf-8")
+    match = re.search(r'set "MAX_TRIES=(\d+)"', text)
+    assert match, "START.bat must declare MAX_TRIES"
+    assert "if %TRIES% GEQ %MAX_TRIES%" in text, "Loop bound must use MAX_TRIES"
+    assert "%MAX_TRIES% с" in text, "Timeout message must use MAX_TRIES, not a literal"
+    assert not re.search(r"за \d+ с", text), "Hard-coded timeout seconds found in message"

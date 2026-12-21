@@ -1,20 +1,20 @@
 # NEXT_TASK.md — Наступна конкретна задача
 
-**Пріоритет: завершити Етап 01 + код Етапу 02 (сесія 2026-12-21).**
+**Пріоритет: підтвердження на ПК користувача → перехід до Етапу 03.**
 
-## Безпосередня задача
+## Безпосередня задача (користувач, Windows 11)
 
-1. Реалізувати Python backend:
-   - `backend/app/main.py` — FastAPI, `127.0.0.1`, session token, Origin-check, `/api/health`, `/api/system/status`.
-   - `backend/app/market_data/` — Binance REST-клієнт (httpx), реєстр 5 символів, стрім-сервіс зі staleness та backoff, `/api/market/symbols|prices|candles`.
-   - `backend/app/settings.py` — збереження налаштувань у каталозі даних.
-   - Тести: pytest (health, auth 401, spread-математика, staleness, backoff, мок-відповіді Binance, candles).
-2. Реалізувати frontend (React+TS+Vite): український UI, палітра розд. 48, банер віртуальної торгівлі, таблиця 5 монет (ціна/Bid/Ask/Spread/%/bps/обсяг/час), графік свічок (Lightweight Charts), статус з'єднання, перемикання монет, системний монітор, збереження налаштувань; typecheck strict + Vitest.
-3. Реалізувати `desktop/` (Electron main/preload): безпечні параметри вікна, запуск backend як дочірнього процесу, readiness, передача session token через preload.
-4. Скрипти `scripts/` (START.bat, SETUP.bat, RUN_TESTS.bat, BUILD.bat, DIAGNOSTICS.bat) + shell-аналоги для sandbox.
-5. Запустити всі тести, виправити помилки, оновити PROGRESS/REQUIREMENTS_MATRIX/CHANGELOG/PROJECT_STATE, підготувати звіт (розділ 67).
+1. Оновити код: `git pull origin arena/629bb475-treydeg` **або** завантажити свіжий архів джерела.
+2. Запустити `scripts\START.bat` і підтвердити:
+   - вікно «CAI Backend» відкривається (мінімізоване) і **лишається відкритим**;
+   - launcher за ≤30 с виходить на «[OK] Backend відповідає» **або** показує конкретну помилку з вікна backend (тепер вона не зникає);
+   - frontend відкривається на http://127.0.0.1:5173.
+3. Якщо сталася помилка — надіслати текст із вікна «CAI Backend» (KI-06).
+4. Підтвердити живі котирування Binance (5 монет) → лише тоді BINANCE-007 може претендувати на `VERIFIED`.
+5. Опціонально: `cd desktop && npm run build && npm start` для Electron-вікна (SYS-016).
 
-## Після завершення сесії
+## Наступний функціональний блок (агент)
 
-- На ПК користувача: `SETUP.bat` → `DIAGNOSTICS.bat` → `START.bat`; підтвердити живі дані Binance → зняти `BLOCKED` з BINANCE-007/SYS-016 (статус `VERIFIED` лише тоді).
-- Наступний функціональний блок: **Етап 03 — фінансовий журнал** (якщо Quality Gate Етапу 01–02 пройдено).
+- **Етап 03 — фінансовий журнал** (double-entry ledger, Decimal, Golden Financial Tests) після підтвердження Quality Gate Етапів 00–02 користувачем.
+- Не виставляти `VERIFIED` без фактів: живу Binance, Windows GUI/Electron, фінансові вимоги.
+- Повний перелік статусів: `REQUIREMENTS_MATRIX.md` (валідується тестом з `requirements.csv`).

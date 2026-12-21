@@ -86,6 +86,7 @@ body {
 .status-dot.stale { background: var(--warning); }
 .status-dot.disconnected { background: var(--sell); }
 .status-dot.no_data { background: var(--text-secondary); }
+.status-dot.degraded { background: var(--accent); }
 
 /* ---------- virtual-trading banner ---------- */
 .virtual-banner {

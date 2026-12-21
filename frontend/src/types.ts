@@ -1,6 +1,12 @@
 /** Shared API types for the local backend (contract version 1). */
 
-export type ConnectionStatus = "connected" | "stale" | "disconnected" | "no_data";
+export type ConnectionStatus =
+  | "connected"
+  | "stale"
+  | "disconnected"
+  | "no_data"
+  /** Partial coverage: some symbols have fresh data, others have none yet. */
+  | "degraded";
 
 export interface SymbolInfo {
   symbol: string;
@@ -12,6 +18,7 @@ export interface SymbolInfo {
   status: ConnectionStatus;
   stale_after_seconds: number;
   inconsistent_quote: boolean;
+  freshness_basis: string;
 }
 
 export interface PriceData {
@@ -25,6 +32,9 @@ export interface PriceData {
   spread_bps: string | null;
   quote_volume_24h: string | null;
   price_change_percent_24h: string | null;
+  /** Exchange event time when the source provides one (None for Spot bookTicker). */
+  event_time_ms: number | null;
+  /** Local receive time (epoch seconds) — NOT confirmed market-event freshness. */
   received_at_utc: number | null;
   inconsistent_quote: boolean;
 }
@@ -38,6 +48,8 @@ export interface PriceResponse {
     status: ConnectionStatus;
     stale_after_seconds: number;
     inconsistent_quote: boolean;
+    /** "local_receive_time" — age is local fetch time, not exchange event time. */
+    freshness_basis: string;
   };
 }
 
@@ -81,6 +93,10 @@ export interface SystemStatus {
     last_success_at: number | null;
     next_retry_delay_seconds: number;
     poll_interval_seconds: number;
+    stale_after_seconds: number;
+    freshness_basis: string;
+    quotes_fetched: number;
+    quotes_accepted: number;
   };
 }
 

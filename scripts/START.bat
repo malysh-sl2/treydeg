@@ -16,22 +16,37 @@ if not exist "backend\.venv\Scripts\python.exe" (
   exit /b 1
 )
 
-echo [1/3] Запуск backend (127.0.0.1:8420)...
-start "CAI Backend" /min cmd /c "backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8420"
+if not exist ".data" mkdir ".data"
+del /q ".data\backend_exited.flag" 2>nul
 
-echo [2/3] Очікування готовності backend...
+echo [1/3] Запуск backend (127.0.0.1:8420)...
+rem uvicorn MUST run with cwd=backend (the app package lives in backend/app).
+rem If the child exits early it writes a flag and keeps its window open so
+rem the real error stays visible (audit AUD-START-001).
+start "CAI Backend" /min cmd /c "cd /d backend && .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8420 & echo [ERROR] Backend process exited early - read the error above. & echo. > ..\.data\backend_exited.flag & pause"
+
+set "MAX_TRIES=30"
+echo [2/3] Очікування готовності backend (до %MAX_TRIES% с)...
 set /a TRIES=0
 :WAIT_HEALTH
+timeout /t 1 /nobreak >nul
 set /a TRIES+=1
-curl -s -o nul http://127.0.0.1:8420/api/health
-if not errorlevel 1 goto HEALTH_OK
-if %TRIES% GEQ 50 (
-  echo [ПОМИЛКА] Backend не відповідає за 15 с. Перевірте вікно "CAI Backend".
+if exist ".data\backend_exited.flag" (
+  echo [ПОМИЛКА] Backend завершився до готовності. Причина - у вікні "CAI Backend".
+  echo Якщо вікно закрилось, запустіть команду вручну, щоб побачити вивід:
+  echo   cd /d backend ^&^& .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8420
   pause
   exit /b 1
 )
-timeout /t 1 /nobreak >nul
+curl -s -o nul http://127.0.0.1:8420/api/health
+if not errorlevel 1 goto HEALTH_OK
+if %TRIES% GEQ %MAX_TRIES% (
+  echo [ПОМИЛКА] Backend не відповідає за %MAX_TRIES% с. Перевірте вікно "CAI Backend".
+  pause
+  exit /b 1
+)
 goto WAIT_HEALTH
+
 :HEALTH_OK
 echo [OK] Backend відповідає: http://127.0.0.1:8420/api/health
 

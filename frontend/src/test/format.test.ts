@@ -61,9 +61,10 @@ describe("formatAge", () => {
 });
 
 describe("status labels", () => {
-  it("covers all connection statuses", () => {
-    for (const key of ["connected", "stale", "disconnected", "no_data"]) {
+  it("covers all connection statuses including degraded (AUD-STREAM-002)", () => {
+    for (const key of ["connected", "stale", "disconnected", "no_data", "degraded"]) {
       expect(STATUS_LABEL_UA[key]).toBeTruthy();
     }
+    expect(STATUS_LABEL_UA["degraded"]).toBe("Частково");
   });
 });

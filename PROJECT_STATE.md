@@ -1,18 +1,20 @@
 # PROJECT_STATE.md — Фактичний стан системи
 
-Оновлено: **2026-12-21** (сесія 1). Версія програми: **0.1.0-dev** (Етапи 00–02 реалізовано; живі частини — UNVERIFIED/BLOCKED у sandbox).
+Оновлено: **2026-12-21** (сесія 2 — усунення знахідок незалежного аудиту). Версія програми: **0.1.0-dev** (Етапи 00–02 реалізовано; живі частини — UNVERIFIED/BLOCKED у sandbox).
 
 ## Поточний етап
 
 - **Етап 00 (Аудит середовища):** **завершено** (усі 6 вимог VERIFIED).
-- **Етап 01 (Фундамент):** **реалізовано та протестовано** (37 pytest + 12 vitest + 2 typecheck — пройдено). SYS-013 (запуск Electron-вікна) — код готовий, виконання BLOCKED без GUI.
+- **Етап 01 (Фундамент):** **реалізовано та протестовано** (66 pytest + 12 vitest + 13 node-test + 2 typecheck — пройдено). SYS-013 (запуск Electron-вікна) — код готовий, виконання BLOCKED без GUI.
 - **Етап 02 (Binance Spot 5 монет):** **реалізовано та протестовано** (код + мок-тести); **живі дані — BLOCKED** у sandbox (KI-01) → BINANCE-007 `UNVERIFIED` до `DIAGNOSTICS.bat` на ПК.
+- **Аудит-фікси (сесія 2):** усі 10 знахідок незалежного аудиту усунуто в коді + додано регресійні тести; деталі — `CHANGELOG.md` (розділ «аудит-фікси»). Реальний запуск `START.bat`/Electron на Windows — очікує підтвердження (KI-06).
 
 ## Що фактично працює (перевірено командами в цій сесії)
 
 - `PROJECT_SPEC.md` — повна специфікація V3.0 (розділи 00–69), 170 052 байти.
 - Усі документи Етапу 00 + `docs/architecture/DECISIONS.md`.
-- **Тести:** backend `37 passed`; frontend `12 passed` + `tsc` strict без помилок; desktop `tsc` без помилок; `scripts/run_tests.sh` → ALL TESTS PASSED.
+- **Тести:** backend `66 passed`; frontend `12 passed` + `tsc` strict без помилок; desktop `tsc` без помилок + `13 passed` (node --test); `scripts/run_tests.sh` → ALL TESTS PASSED.
+- **Аудит-фікси:** preload без токена у renderer; точний навігаційний allowlist; стійкість polling-задачі до malformed-даних; `degraded`-статус; якісний гейт окремо від транспорту; `poll_interval`≠`stale_after`; event/receive time розділено; restart-нагляд backend; матриця валідується тестом проти CSV.
 - **Живі API-перевірки:** health 200; без токена 401; чужий Origin 403; symbols/prices/candles/settings/system — відповідають; ціни чесно `no_data` при заблокованому Binance.
 - **Збірки:** `frontend/dist` (vite build OK), `desktop/dist` (main.js, preload.js).
 - **Прев'ю:** backend (8420) + vite dev (5173) запущено; проксі `/api` працює.

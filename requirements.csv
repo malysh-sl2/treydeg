@@ -29,7 +29,7 @@ DATA-001,12,P0,02,Freshness thresholds per data type UTC,TESTED,,,,pytest freshn
 DATA-002,11,P0,02,Auto reconnect exponential backoff,TESTED,,,,pytest backoff,,,0.1.0
 DATA-003,12,P0,02,No data substitution stale flag,TESTED,,,,pytest no fake refresh,,,0.1.0
 BINANCE-006,48,P0,02,Symbol switching in UI,TESTED,,,,integration scenario,,,0.1.0
-DATA-004,12,P0,02,Duplicate and gap checks on stream,TESTED,,,,pytest,,,0.1.0
+DATA-004,12,P0,02,Duplicate and gap checks on stream,NOT_STARTED,,,,pytest,,"REST bookTicker не надає event time/sequence; duplicate/gap контроль неможливий без іншого джерела (AUD-DATA-001)",0.1.0
 SYS-015,50,P0,02,System panel CPU RAM DISK BINANCE LATENCY,TESTED,,,,GET /api/system/status,,,0.1.0
 UI-010,48,P0,02,Opportunity list price bid ask spread volume time,TESTED,,,,formatting tests,,,0.1.0
 TEST-003,60,P0,02,Test groups: binance api time formats freshness reconnect,TESTED,,,,"pytest -k ""binance or freshness or reconnect""",,,0.1.0

@@ -24,8 +24,12 @@ interface CaiApiResult {
 }
 
 interface CaiApiBridge {
+  /**
+   * The ONLY renderer-visible method. The session token and backend metadata
+   * stay inside the isolated preload world and are never returned to page JS
+   * (audit AUD-SEC-001).
+   */
   request: (path: string, init?: RequestInit) => Promise<CaiApiResult>;
-  getBackendInfo: () => Promise<{ port: number; baseUrl: string; ready: boolean }>;
 }
 
 declare global {

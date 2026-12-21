@@ -19,9 +19,10 @@ else
   echo "MISSING frontend/node_modules"; FAILED=1
 fi
 
-echo "=== [3/3] Desktop typecheck ==="
+echo "=== [3/3] Desktop typecheck + tests ==="
 if [[ -x desktop/node_modules/.bin/tsc ]]; then
   (cd desktop && npm run typecheck) || FAILED=1
+  (cd desktop && npm test) || FAILED=1
 else
   echo "MISSING desktop/node_modules"; FAILED=1
 fi
