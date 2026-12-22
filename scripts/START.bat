@@ -23,14 +23,28 @@ rem --- per-run random session token (loopback only, audit AUD-002) ---
 rem A fresh token is generated for EVERY launch via secrets.token_urlsafe(32)
 rem and handed to the backend and vite through the environment: no literal
 rem secret exists in the repo, and the token is never echoed or logged.
+rem
+rem NOTE: the token is passed through a temp file + "set /p", NOT through
+rem "for /f (...)": cmd's /S /C quote-stripping mangles an inline command
+rem that both starts and ends with a double quote (user report 2026-12-22:
+rem 'python.exe" -c "import' is not recognized). Keep this form.
+rem
 rem Backend and the vite frontend MUST share one token - otherwise every
 rem protected API call from the UI returns an irrecoverable 401.
 rem Electron ignores these values and generates a per-session token in its
 rem main process instead.
 set "CAI_SESSION_TOKEN="
-for /f "delims=" %%i in ('"backend\.venv\Scripts\python.exe" -c "import secrets;print(secrets.token_urlsafe(32))"') do set "CAI_SESSION_TOKEN=%%i"
-if not defined CAI_SESSION_TOKEN (
+del /q ".data\token.tmp" 2>nul
+backend\.venv\Scripts\python.exe -c "import secrets;open(r'.data\token.tmp','w').write(secrets.token_urlsafe(32))"
+if errorlevel 1 (
   echo [ПОМИЛКА] Не вдалося згенерувати токен сесії.
+  pause
+  exit /b 1
+)
+set /p CAI_SESSION_TOKEN<".data\token.tmp"
+del /q ".data\token.tmp" 2>nul
+if not defined CAI_SESSION_TOKEN (
+  echo [ПОМИЛКА] Порожній токен сесії.
   pause
   exit /b 1
 )
