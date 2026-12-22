@@ -51,6 +51,10 @@
    `[main] dev UI 5173 не завантажився — fallback на frontend/dist`, а
    `data_dir` буде спільним зі START.bat
    (`Roaming\CryptoAIScalperPro` замість `Roaming\Electron`).
+   Захист `d670820` перевірено живцем (20:19): після `git pull` **без**
+   BUILD консоль показала `[!] УВАГА: джерело новіше за зібрані файли...`.
+   Залишок: `scripts\BUILD.bat` → `RUN_ELECTRON.bat` → рядки без
+   `ERR_CONNECTION_REFUSED` і з `data_dir=CryptoAIScalperPro`.
 6. Довідка: як запустити Electron-вікно (SYS-016) — **без термінала**:
    - подвійний клік `scripts\BUILD.bat` (збирає `frontend\dist` + `desktop\dist`);
    - подвійний клік `scripts\RUN_ELECTRON.bat` (перевіряє збірки/Electron і
