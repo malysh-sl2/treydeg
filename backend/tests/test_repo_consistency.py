@@ -222,15 +222,25 @@ def test_electron_window_has_load_fallback():
 
 def test_launch_scripts_generate_random_session_token():
     """AUD-02: no literal session token may live in the launchers — each
-    run must generate a fresh random token via secrets.token_urlsafe(32)."""
-    for rel in ("scripts/START.bat", "scripts/start.sh"):
-        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    run must generate a fresh random token via secrets.token_urlsafe(32).
+
+    Windows reads the token from scripts/gen_token.py (user failures
+    2026-12-22: inline `python -c "..."` and `set /p VAR<file` both broke
+    cmd parsing — neither form may return to START.bat).
+    """
+    bat = (REPO_ROOT / "scripts" / "START.bat").read_text(encoding="utf-8")
+    sh = (REPO_ROOT / "scripts" / "start.sh").read_text(encoding="utf-8")
+    gen = (REPO_ROOT / "scripts" / "gen_token.py").read_text(encoding="utf-8")
+    for name, text in (("START.bat", bat), ("start.sh", sh)):
         assert "dev-live-token" not in text, (
-            f"{rel} still contains the literal dev-live-token (audit AUD-02)"
+            f"{name} still contains the literal dev-live-token (audit AUD-02)"
         )
-        assert "token_urlsafe" in text, (
-            f"{rel} must generate a per-run random token (audit AUD-02)"
-        )
+    assert "gen_token.py" in bat, "START.bat must call scripts/gen_token.py"
+    assert "token_urlsafe" in gen, "helper must generate the random token"
+    assert "token_urlsafe" in sh, "start.sh generates inline (bash-safe)"
+    # Fragile cmd-parsing forms must not come back (user regressions):
+    assert "python.exe -c" not in bat, "no inline python -c in the batch file"
+    assert "set /p CAI_SESSION_TOKEN" not in bat, "no set /p token read"
 
 
 def test_security_and_binance_rows_state_limitations():
