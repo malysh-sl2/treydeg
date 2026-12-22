@@ -41,10 +41,28 @@ if not exist "desktop\node_modules\typescript" (
 )
 
 echo.
-echo [3/3] Пакування NSIS/EXE...
-echo   [У РОЗРОБЦІ] Electron Builder + NSIS конфігурацію буде додано
-echo   на етапі 02/03 після підтвердження збірки на Windows.
-echo   Це не помилка для поточної версії.
+echo [3/3] Пакування NSIS/EXE (electron-builder)...
+if "%FAILED%"=="1" (
+  echo   Пропущено: кроки 1-2 завершилися з помилкою.
+) else (
+  if not exist "desktop\node_modules\electron-builder" (
+    echo   Встановлюю electron-builder (перший запуск може тривати кілька хвилин)...
+    pushd desktop
+    call npm install --no-audit --no-fund
+    if errorlevel 1 set "FAILED=1"
+    popd
+  )
+  if "%FAILED%"=="0" (
+    pushd desktop
+    call npx electron-builder --win nsis
+    if errorlevel 1 (
+      set "FAILED=1"
+    ) else (
+      echo [OK] Інсталятор: dist-electron\CryptoAIScalperPro-Setup-*.exe
+    )
+    popd
+  )
+)
 
 echo.
 if "%FAILED%"=="1" (

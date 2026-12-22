@@ -19,6 +19,7 @@ coverage/
 # Electron / packaging
 out/
 release/
+dist-electron/
 *.exe
 *.NSIS-installer.*
 

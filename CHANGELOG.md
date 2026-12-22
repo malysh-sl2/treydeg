@@ -2,6 +2,19 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-22 (пакування: тестовий Windows Installer)
+
+### Зроблено
+1. **Electron Builder + NSIS** (`desktop/package.json`, секція `build`): `appId=com.cryptoaiscalperpro.desktop`, per-user інсталятор з вибором папки, `runAfterFinish=false` (спочатку `SETUP_TARGET.bat` — backend-venv ще не існує), артефакт `dist-electron\CryptoAIScalperPro-Setup-${version}.exe`. `extraResources`: `frontend/dist`, `backend` (без `.venv`/`tests`/`logs`/`__pycache__`), `scripts`.
+2. **Іконка** `desktop/build/icon.ico` — 256/48/32/16, BMP-формат, палітра бренду (темне тло, сітка, три свічки), QA-перегляд 256px.
+3. **`BUILD.bat` крок 3/3** — реальний `npx electron-builder --win nsis` замість заглушки «[У РОЗРОБЦІ]»; при першому запуску доустановлює `electron-builder` з `package.json`.
+4. **`scripts/SETUP_TARGET.bat`** — одноразова підготовка цільового ПК: `python -m venv backend\.venv` + `pip install -r backend\requirements.txt`, Node.js не потрібен (вимога: Python 3.11+).
+5. **`main.ts`**: `builtIndexHtml` тепер шукає і dev-розкладку (`../../frontend/dist` від `dist/`), і packaged (`resources/frontend/dist`) — UI знаходиться в обох випадках.
+6. **`installer/README.md`** — структура каталогу за спеці §60; чесний перелік того, що лишилося на етап 24 (автозапуск backend, версіоновані оновлення, мова NSIS, іконка вікна).
+7. Охоронний тест `test_packaging_electron_builder_config` (repo 14/14); `dist-electron/` додано до `.gitignore`.
+
+Доказ графіка: **«дихає»** (2026-12-22) — самооновлення свічок підтверджено користувачем; усі підтвердження ПК за етапами 01–02 отримано.
+
 ## [0.1.0-dev] — 2026-12-22 (Electron: чистий запуск — KI-02 / SYS-016 закрито)
 
 ### Зроблено

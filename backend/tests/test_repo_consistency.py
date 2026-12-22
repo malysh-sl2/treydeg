@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import re
 from pathlib import Path
 
@@ -280,3 +281,41 @@ def test_favicon_assets_ship_with_the_app():
         assert asset.is_file() and asset.stat().st_size > 0, (
             f"frontend/public/{name} missing or empty"
         )
+
+
+def test_packaging_electron_builder_config():
+    """Test-stage NSIS installer (spec 62: first test build after stage 02/03,
+    user decision 2026-12-22 «пакування»). Guards the electron-builder
+    config, the BUILD.bat step 3, the 256px icon and the target setup."""
+    pkg = json.loads((REPO_ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
+    build = pkg["build"]
+    assert build["appId"] == "com.cryptoaiscalperpro.desktop"
+    assert "electron-builder" in pkg["devDependencies"], "must be installable"
+    # NSIS, per-user, with a directory choice; no auto-run (target needs
+    # SETUP_TARGET.bat first — backend venv does not exist yet).
+    assert build["win"]["target"] == ["nsis"]
+    assert build["nsis"]["oneClick"] is False
+    assert build["nsis"]["perMachine"] is False
+    assert build["nsis"]["runAfterFinish"] is False
+    # Packaged layout: frontend UI, backend source (without venv/tests/logs)
+    # and scripts (SETUP_TARGET) ship as extraResources.
+    extra = json.dumps(build["extraResources"], ensure_ascii=False)
+    assert "frontend/dist" in extra, "UI must ship"
+    assert "backend" in extra, "backend source must ship"
+    assert "scripts" in extra, "SETUP_TARGET.bat must ship"
+    assert "!.venv/**" in extra, "venv must never be packaged"
+    # 256px installer icon (BMP-ICO, 4 sizes).
+    icon = REPO_ROOT / "desktop" / "build" / "icon.ico"
+    assert icon.is_file() and icon.stat().st_size > 100_000, "icon.ico must hold 256px"
+    # BUILD.bat step 3 actually packages (placeholder removed).
+    bat = (REPO_ROOT / "scripts" / "BUILD.bat").read_text(encoding="utf-8")
+    assert "electron-builder" in bat, "step 3 must run electron-builder"
+    assert "У РОЗРОБЦІ" not in bat, "placeholder must be gone"
+    # Target-machine one-shot setup (venv + requirements, no Node needed).
+    setup_target = REPO_ROOT / "scripts" / "SETUP_TARGET.bat"
+    assert setup_target.is_file()
+    st = setup_target.read_text(encoding="utf-8")
+    assert "backend\\requirements.txt" in st
+    # Installer output must stay out of git.
+    gi = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "dist-electron/" in gi

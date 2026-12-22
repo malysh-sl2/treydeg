@@ -13,6 +13,57 @@
   "devDependencies": {
     "@types/node": "^22.10.5",
     "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.7.2"
+  },
+  "build": {
+    "appId": "com.cryptoaiscalperpro.desktop",
+    "productName": "Crypto AI Scalper Pro",
+    "copyright": "© 2026 Crypto AI Scalper Pro — paper trading research app",
+    "directories": {
+      "output": "../dist-electron",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend/dist"
+      },
+      {
+        "from": "../backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!.venv/**",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!logs/**",
+          "!tests/**",
+          "!.pytest_cache/**"
+        ]
+      },
+      {
+        "from": "../scripts",
+        "to": "scripts"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": false,
+      "shortcutName": "Crypto AI Scalper Pro",
+      "displayLanguageSelector": false,
+      "artifactName": "CryptoAIScalperPro-Setup-${version}.exe"
+    }
   }
 }

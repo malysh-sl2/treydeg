@@ -209,7 +209,15 @@ function createWindow(): void {
   // "Failed to load URL" when the vite dev server was not running).
   // dev: 127.0.0.1:5173 first, then the built files; if neither exists the
   // window shows an instructive Ukrainian page instead of staying black.
-  const builtIndexHtml = path.join(__dirname, "..", "..", "frontend", "dist", "index.html");
+  // Dev layout: frontend/dist sits next to desktop/ (the repo checkout).
+  // Packaged: frontend/dist ships via extraResources at
+  // resources/frontend/dist (electron-builder build config).
+  const builtIndexHtml =
+    [
+      path.join(__dirname, "..", "..", "frontend", "dist", "index.html"),
+      path.join(process.resourcesPath, "frontend", "dist", "index.html"),
+    ].find((p) => existsSync(p)) ??
+    path.join(__dirname, "..", "..", "frontend", "dist", "index.html");
   const errorPageUrl =
     "data:text/html;charset=utf-8," +
     encodeURIComponent(

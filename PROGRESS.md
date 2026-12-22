@@ -219,6 +219,24 @@ fallback на frontend/dist (vite не запущено)` + `data_dir=CryptoAISc
 без `Failed to load URL`, без `ERR_ABORTED`, без `[!] УВАГА`. **KI-02 /
 SYS-016 ЗАКРИТО** (вікно: скриншот 19:55 + «показувало»).
 
-**Не перевірено (чесно):** графік оновлюється сам після оновлення коду
-(крок 4 NEXT_TASK — користувач ще не перепідтверджував); етапи 03+ —
-NOT_STARTED (гейт §9 виконано, чекаємо команду «починай»).
+**Графік самооновлення — ПІДТВЕРДЖЕНО (2026-12-22): «дихає»** (крок 4
+NEXT_TASK закрито — усі підтвердження ПК отримано).
+
+**Пакування (2026-12-22, рішення користувача «переходимо до пакування»):**
+тестовий Windows Installer за вимогою спеці (§62: перша тестова збірка
+після етапу 02/03 — виконано). Зроблено: `desktop/package.json`
+build-секція (electron-builder + NSIS, per-user, вибір папки,
+`runAfterFinish=false` — спочатку `SETUP_TARGET.bat`), extraResources
+(`frontend/dist`, `backend` без `.venv`/`tests`/`logs`, `scripts`),
+іконка `desktop/build/icon.ico` (256/48/32/16 BMP, QA-перегляд),
+`BUILD.bat` крок 3 замінено з заглушки на реальний
+`npx electron-builder --win nsis`, `scripts/SETUP_TARGET.bat`
+(venv + requirements без Node), `installer/README.md` (структура §60),
+`main.ts`: `builtIndexHtml` шукає і dev-, і packaged-розкладку
+(`resources/frontend/dist`), охоронний тест
+`test_packaging_electron_builder_config`, `dist-electron/` у `.gitignore`.
+
+**Не перевірено (чесно):** збірка та встановлення інсталятора на Windows —
+UNVERIFIED до звіту користувача (у sandbox немає NSIS/wine — збірку
+виконує користувач); етапи 03+ — NOT_STARTED (гейт §9 виконано,
+команда «починай» — після пакування).
