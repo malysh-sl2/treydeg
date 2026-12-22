@@ -35,6 +35,9 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastCandle, setLastCandle] = useState<Candle | null>(null);
+  // Newest candle time currently drawn — lets background refreshes use
+  // series.update() instead of setData() (which would reset the zoom).
+  const lastCandleTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -70,27 +73,61 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
     };
   }, []);
 
+  // Live refresh (user report 2026-12-21: the chart stayed frozen until a
+  // manual timeframe switch): refetch every 3 s — the same cadence as the
+  // price table — SILENTLY. Background failures keep the last good chart;
+  // updates go through series.update() so the visible zoom/scroll is never
+  // reset (fitContent only on the initial load per symbol/interval).
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    api
-      .candles(symbol, interval, 150)
-      .then((res) => {
-        if (cancelled || !seriesRef.current) return;
-        seriesRef.current.setData(toSeriesData(res.candles));
-        const last = res.candles[res.candles.length - 1] ?? null;
-        setLastCandle(last);
-        chartRef.current?.timeScale().fitContent();
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Помилка завантаження свічок");
-        setLoading(false);
-      });
+    lastCandleTimeRef.current = null;
+
+    const load = (initial: boolean) => {
+      if (initial) {
+        setLoading(true);
+        setError(null);
+      }
+      api
+        .candles(symbol, interval, 150)
+        .then((res) => {
+          if (cancelled || !seriesRef.current) return;
+          // Background tick with no data: keep the last good chart as-is.
+          if (!initial && res.candles.length === 0) return;
+          const data = toSeriesData(res.candles);
+          const lastTime = lastCandleTimeRef.current;
+          if (initial || lastTime == null) {
+            seriesRef.current.setData(data);
+            chartRef.current?.timeScale().fitContent();
+            const initialPoint = data.length > 0 ? data[data.length - 1] : undefined;
+            lastCandleTimeRef.current = initialPoint ? (initialPoint.time as number) : null;
+          } else {
+            for (const point of data) {
+              if ((point.time as number) >= lastTime) {
+                seriesRef.current.update(point);
+              }
+            }
+            const newestPoint = data.length > 0 ? data[data.length - 1] : undefined;
+            const newest = newestPoint ? (newestPoint.time as number) : null;
+            if (newest != null && newest > lastTime) lastCandleTimeRef.current = newest;
+          }
+          setLastCandle(res.candles[res.candles.length - 1] ?? null);
+          if (initial) setLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          if (initial) {
+            setError(err instanceof Error ? err.message : "Помилка завантаження свічок");
+            setLoading(false);
+          }
+          // Background refresh failures are silent — never blank the chart.
+        });
+    };
+
+    load(true);
+    const timer = window.setInterval(() => load(false), 3000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [symbol, interval]);
 
