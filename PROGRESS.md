@@ -170,4 +170,19 @@
 | `desktop: npm test` (node --test) | **14 passed** (було 13) |
 | `scripts/run_tests.sh` | ALL TESTS PASSED |
 
-**Не перевірено (чесно):** живі `.bat`/Electron на Windows — очікує користувача (KI-02, SYS-016); самі токени/запуск скриптів на Windows — статично перевірено, виконання на ПК — ні; етапи 03+ — NOT_STARTED (гейт §9 виконано, можна починати).
+**Живі перевірки (2026-12-22, ПК користувача):** три послідовні зломи
+`START.bat` на Windows 11 відтворено за звітами користувача і виправлено:
+(1) `for /f` з вкладеними лапками → `'python.exe" -c "import' is not
+recognized`; (2) temp-file + `set /p` → `The syntax of the command is
+incorrect` → генерація винесена в `scripts/gen_token.py`, читання через
+`for /f` по самому файлу (жодного розбору лапок cmd); (3) конвертер логів
+AUD-18 отримував float замість record → `AttributeError: 'float' object
+has no attribute 'created'` на кожен запис → `fmt.converter = time.gmtime`
+(живий emit: `…Z | INFO | …`, без Logging error). **ПІДТВЕРДЖЕНО
+користувачем (2026-12-22):** `START.bat` → токен без помилок →
+`[OK] Backend` → vite → **браузер відкривається сам** («відкрилось у
+браузері»).
+
+**Не перевірено (чесно):** повторний тест Electron-вікна на Windows
+(KI-02, SYS-016); консоль браузера F12 (не запитували); етапи 03+ —
+NOT_STARTED (гейт §9 виконано, можна починати).
