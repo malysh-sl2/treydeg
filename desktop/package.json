@@ -2,6 +2,7 @@
   "name": "crypto-ai-scalper-pro-desktop",
   "version": "0.1.0-dev",
   "private": true,
+  "author": "malysh-sl2",
   "description": "Crypto AI Scalper Pro — Electron shell (paper trading research app)",
   "main": "dist/main.js",
   "scripts": {

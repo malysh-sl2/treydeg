@@ -236,6 +236,15 @@ build-секція (electron-builder + NSIS, per-user, вибір папки,
 (`resources/frontend/dist`), охоронний тест
 `test_packaging_electron_builder_config`, `dist-electron/` у `.gitignore`.
 
+**Спроба 1 збірки на ПК (2026-12-22, ~21:00):** кроки 1–2 ✓; electron-builder
+25.1.8 запустився, завантажив Electron 33.4.11 (13 с), редагував exe — і
+впав на розпакуванні `winCodeSign-2.6.0.7z`: `Cannot create symbolic link
+(A required privilege is not held by the client)` — macOS-символи в
+архіві, Windows без «Режиму розробника» права не має. Відома особливість
+electron-builder + Windows (підтверджено пошуком), НЕ наш код. Фікс для
+користувача: увімкнути Developer Mode → очистити кеш → BUILD; варіанти
+задокументовано в `installer/README.md`.
+
 **Не перевірено (чесно):** збірка та встановлення інсталятора на Windows —
 UNVERIFIED до звіту користувача (у sandbox немає NSIS/wine — збірку
 виконує користувач); етапи 03+ — NOT_STARTED (гейт §9 виконано,

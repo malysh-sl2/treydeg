@@ -42,6 +42,35 @@ scripts\BUILD.bat
    Node.js не потрібен).
 3. Запустіть застосунок з ярлика «Crypto AI Scalper Pro».
 
+## Troubleshooting: `Cannot create symbolic link ... A required privilege is not held by the client`
+
+electron-builder завантажує пакет `winCodeSign-2.6.0.7z` (інструменти
+підпису; усередині є **macOS**-символічні посилання `darwin/.../libcrypto.dylib`).
+Windows без спеціального права відмовляється їх створювати → 7-Zip
+завершується з помилкою → збірка падає. Це особливість electron-builder +
+Windows, не наш код. Рішення (одне, довічне):
+
+1. **Увімкнути «Режим розробника»:** Параметри → Система → «Для
+   розробників» (Windows 11; пошук у Пуску — «розробник») →
+   **«Режим розробника» → Увімкнути**.
+2. Очистити недорозпакований кеш (PowerShell):
+   ```powershell
+   Remove-Item -Recurse -Force "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign"
+   ```
+3. Повторити `scripts\BUILD.bat`.
+
+Альтернатива без зміни налаштувань: запустити термінал **від імені
+адміністратора** і зібрати звідти.
+
+Альтернатива без прав взагалі (якщо Режим розробника недоступний):
+ручне розпакування кешу — `7za x` **без** прапорця `-snld` у папку
+`%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0`
+(саме таку назву папки шукає electron-builder) + видалити підпапку
+`darwin` (вона на Windows не потрібна). Якщо нічого не допомагає —
+скажіть агенту: буде варіант `signAndEditExecutable: false` (іконка
+внутрішнього `.exe` залишиться Electron-івською, іконка інсталятора —
+наша).
+
 ## Що ЩЕ не входить у тестовий інсталятор (етап 24, чесно)
 
 - автозапуск backend і «контроль готовності» при логіні;
