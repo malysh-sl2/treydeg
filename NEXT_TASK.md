@@ -41,11 +41,16 @@
    (end-to-end ✓). Графік свічок теж отримав живий рефреш кожні 3 с
    (фікс від звіту «графік міняється лише при перемиканні TF») —
    перевірити на ПК після оновлення коду.
-5. **Повторний тест Electron-вікна після фікса порожнього вікна:**
-   `git pull` (або свіжий архів) → `scripts\BUILD.bat` →
-   `scripts\RUN_ELECTRON.bat` → вікно має показати UI (fallback на збірку,
-   якщо vite не працює). Якщо вікно порожнє або «Не вдалося завантажити
-   інтерфейс» — надіслати скриншот (KI-02).
+5. **Тест Electron-вікна — UI підтверджено (2026-12-22, скриншот 19:55):**
+   `RUN_ELECTRON.bat` → вікно рендерить повний UI (ринкові дані, системні
+   метрики, тікер «ПІДКЛЮЧЕНО») — fallback `did-fail-load` → `frontend/dist`
+   працює у збірці, базовий KI-02 пройдено. Залишок — полірування
+   `9dcefaa`: після `git pull` + `scripts\BUILD.bat` повторний
+   `RUN_ELECTRON.bat` (той запуск ішов на коді до фіксу): замість
+   попередження `ERR_CONNECTION_REFUSED` буде рядок
+   `[main] dev UI 5173 не завантажився — fallback на frontend/dist`, а
+   `data_dir` буде спільним зі START.bat
+   (`Roaming\CryptoAIScalperPro` замість `Roaming\Electron`).
 6. Довідка: як запустити Electron-вікно (SYS-016) — **без термінала**:
    - подвійний клік `scripts\BUILD.bat` (збирає `frontend\dist` + `desktop\dist`);
    - подвійний клік `scripts\RUN_ELECTRON.bat` (перевіряє збірки/Electron і
