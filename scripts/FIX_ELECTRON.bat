@@ -137,7 +137,7 @@ node -e "console.log('electron path:', require('electron'))"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" (
-  echo [ПОМИЛКА] require('electron') кидає помилку. Надішліть текст вище агенту.
+  echo [ПОМИЛКА] require^('electron'^) кидає помилку. Надішліть текст вище агенту.
   pause
   exit /b %RC%
 )

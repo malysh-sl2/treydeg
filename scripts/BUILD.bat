@@ -41,28 +41,25 @@ if not exist "desktop\node_modules\typescript" (
 )
 
 echo.
-echo [3/3] Пакування NSIS/EXE (electron-builder)...
-if "%FAILED%"=="1" (
-  echo   Пропущено: кроки 1-2 завершилися з помилкою.
+echo [3/3] Пакування NSIS/EXE - electron-builder...
+if not "%FAILED%"=="0" goto :skip_pack
+if exist "desktop\node_modules\electron-builder" goto :pack_now
+echo   Встановлюю electron-builder - перший запуск може тривати кілька хвилин...
+pushd desktop
+call npm install --no-audit --no-fund
+if errorlevel 1 set "FAILED=1"
+popd
+if not "%FAILED%"=="0" goto :skip_pack
+:pack_now
+pushd desktop
+call npx electron-builder --win nsis
+if errorlevel 1 (
+  set "FAILED=1"
 ) else (
-  if not exist "desktop\node_modules\electron-builder" (
-    echo   Встановлюю electron-builder (перший запуск може тривати кілька хвилин)...
-    pushd desktop
-    call npm install --no-audit --no-fund
-    if errorlevel 1 set "FAILED=1"
-    popd
-  )
-  if "%FAILED%"=="0" (
-    pushd desktop
-    call npx electron-builder --win nsis
-    if errorlevel 1 (
-      set "FAILED=1"
-    ) else (
-      echo [OK] Інсталятор: dist-electron\CryptoAIScalperPro-Setup-*.exe
-    )
-    popd
-  )
+  echo [OK] Інсталятор: dist-electron\CryptoAIScalperPro-Setup-*.exe
 )
+popd
+:skip_pack
 
 echo.
 if "%FAILED%"=="1" (
