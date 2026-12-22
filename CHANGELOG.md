@@ -2,6 +2,14 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-22 (Electron: чистий запуск — KI-02 / SYS-016 закрито)
+
+### Зроблено
+1. **Проба dev-сервера перед `loadURL`** (`05ccd06`): коли vite вимкнено, вікно завантажує `frontend/dist` одразу — без внутрішнього попередження Electron `Failed to load URL … ERR_CONNECTION_REFUSED` (його **не** прибирає `.catch` — друкується самим Electron) і без `ERR_ABORTED (-3)` від retry-навігації. У консолі один зрозумілий рядок: `[main] dev UI 127.0.0.1:5173 недоступний — fallback на frontend/dist (vite не запущено)`.
+2. **Спільний каталог даних** (`9dcefaa`): Electron-запуск більше не форсить `CAI_DATA_DIR` на `app.getPath('userData')` (у dev це `Roaming\Electron`) — шлях належить python `default_data_dir()`, отже `RUN_ELECTRON.bat` і `START.bat` ділять `Roaming\CryptoAIScalperPro` (`settings.json` + логи).
+3. **Захист від застарілої збірки** (`d670820`): `RUN_ELECTRON.bat` порівнює mtime джерела і `dist` і друкує `[!] УВАГА: джерело новіше за зібрані файли — запустіть scripts\BUILD.bat` (перевірено живцем 20:19).
+4. **Докази користувача (Windows 11, 2026-12-22):** скриншот 19:55 — вікно рендерить UI («показувало»); фінальний лог 19:24Z — обидва маркери чисті, жодного червоного/англійського рядка → **KI-02 / SYS-016 закрито**.
+
 ## [0.1.0-dev] — 2026-12-22 (favicon: 404 у консолі браузера)
 
 ### Виправлено
