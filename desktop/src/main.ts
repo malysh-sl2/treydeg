@@ -76,8 +76,12 @@ function startBackend(): void {
         ...process.env,
         CAI_SESSION_TOKEN: SESSION_TOKEN,
         CAI_BACKEND_PORT: String(BACKEND_PORT),
-        CAI_DATA_DIR:
-          process.env.CAI_DATA_DIR ?? path.join(app.getPath("userData")),
+        // CAI_DATA_DIR is deliberately NOT set here. Electron's userData
+        // resolves to ...\Roaming\Electron in dev runs (no productName),
+        // which would split settings/logs away from START.bat's
+        // APPDATA\CryptoAIScalperPro (user log 2026-12-22). Python's
+        // default_data_dir() owns the path; an explicit CAI_DATA_DIR from
+        // the environment still passes through via ...process.env.
       },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -234,7 +238,19 @@ function createWindow(): void {
   );
 
   if (isDev) {
-    void mainWindow.loadURL("http://127.0.0.1:5173");
+    // vite may be down when RUN_ELECTRON is used standalone: the
+    // did-fail-load handler above performs the fallback to the built
+    // files; catching here only silences Electron's unhandled-rejection
+    // warning "Failed to load URL ... ERR_CONNECTION_REFUSED" and prints
+    // one clear line instead (user log 2026-12-22).
+    void mainWindow
+      .loadURL("http://127.0.0.1:5173")
+      .catch((err: unknown) =>
+        console.warn(
+          "[main] dev UI 127.0.0.1:5173 не завантажився — fallback на frontend/dist:",
+          err,
+        ),
+      );
   } else if (existsSync(builtIndexHtml)) {
     void mainWindow.loadFile(builtIndexHtml);
   } else {

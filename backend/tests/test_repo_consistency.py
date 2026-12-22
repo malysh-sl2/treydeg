@@ -218,6 +218,13 @@ def test_electron_window_has_load_fallback():
     assert "Не вдалося завантажити інтерфейс" in text, "UA error page required"
     assert "BUILD.bat" in text, "error page must point at the build script"
     assert "fallbackUsed" in text, "must not retry in a loop"
+    # The dev loadURL rejection must be caught — otherwise Electron prints
+    # an unhandled "ERR_CONNECTION_REFUSED" warning (user log 2026-12-22).
+    assert "fallback на frontend/dist" in text, "loadURL must have a .catch"
+    # Electron's userData (...\Roaming\Electron in dev) must NOT become the
+    # backend data dir — settings/logs stay in APPDATA\CryptoAIScalperPro
+    # (shared with START.bat).
+    assert 'getPath("userData")' not in text, "userData must not be the data dir"
 
 
 def test_launch_scripts_generate_random_session_token():
