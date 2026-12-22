@@ -39,10 +39,27 @@ test("rejects malformed, empty and non-http URLs", () => {
   assert.equal(isNavigationAllowed("not a url", opts), false);
   assert.equal(isNavigationAllowed("", opts), false);
   assert.equal(isNavigationAllowed("file:///etc/passwd", opts), false);
+  // file:/data: must be denied by the guard — the programmatic
+  // loadFile()/loadURL() fallbacks in main.ts are safe precisely because
+  // they do NOT emit will-navigate; anything else is blocked (P-02).
+  assert.equal(isNavigationAllowed("file:///C:/Windows/System32/calc.exe", opts), false);
+  assert.equal(isNavigationAllowed("data:text/html,<script>alert(1)</script>", opts), false);
 });
 
 test("main.ts wires the guard instead of prefix checks (static)", () => {
   const src = readFileSync(path.join(__dirname, "..", "src", "main.ts"), "utf8");
   assert.ok(src.includes("isNavigationAllowed("), "main.ts must use the guard");
   assert.ok(!src.includes("url.startsWith(base)"), "prefix check must be gone");
+});
+
+test("main.ts hardening (AUD-17): devTools opt-in, no openExternal (static)", () => {
+  const src = readFileSync(path.join(__dirname, "..", "src", "main.ts"), "utf8");
+  assert.ok(
+    src.includes("CAI_DEVTOOLS"),
+    "devTools must be gated behind the CAI_DEVTOOLS env var",
+  );
+  assert.ok(
+    !src.includes("shell.openExternal"),
+    "openExternal must be gone — all window-open requests are denied",
+  );
 });

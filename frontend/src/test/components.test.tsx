@@ -86,7 +86,7 @@ describe("VirtualBanner", () => {
 describe("SymbolTable", () => {
   it("renders five symbols with price columns", () => {
     render(
-      <SymbolTable symbols={symbols} prices={prices} selected="BTCUSDT" onSelect={() => {}} />,
+      <SymbolTable symbols={symbols} prices={prices} selected="BTCUSDT" onSelect={() => {}} fresh />,
     );
     expect(screen.getByTestId("symbol-table")).toBeInTheDocument();
     expect(screen.getByText("BTC")).toBeInTheDocument();
@@ -102,14 +102,26 @@ describe("SymbolTable", () => {
 
   it("emits onSelect when a row is clicked", () => {
     const onSelect = vi.fn();
-    render(<SymbolTable symbols={symbols} prices={prices} selected="BTCUSDT" onSelect={onSelect} />);
+    render(<SymbolTable symbols={symbols} prices={prices} selected="BTCUSDT" onSelect={onSelect} fresh />);
     fireEvent.click(screen.getByText("ETH").closest("tr")!);
     expect(onSelect).toHaveBeenCalledWith("ETHUSDT");
   });
 
   it("shows empty-state when no symbols", () => {
-    render(<SymbolTable symbols={[]} prices={{}} selected="BTCUSDT" onSelect={() => {}} />);
+    render(<SymbolTable symbols={[]} prices={{}} selected="BTCUSDT" onSelect={() => {}} fresh />);
     expect(screen.getByText(/Немає даних/)).toBeInTheDocument();
+  });
+
+  it("marks frozen quotes as unreachable instead of keeping «Підключено» (AUD-10)", () => {
+    render(
+      <SymbolTable symbols={symbols} prices={prices} selected="BTCUSDT" onSelect={() => {}} fresh={false} />,
+    );
+    // No stale «connected»/«stale» badges while the backend does not answer.
+    expect(screen.queryByText("Підключено")).not.toBeInTheDocument();
+    expect(screen.queryByText("Дані застаріли")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Зв'язку немає").length).toBe(symbols.length);
+    // Frozen age is hidden, not shown as a live value.
+    expect(screen.queryByText(/с тому/)).not.toBeInTheDocument();
   });
 });
 
@@ -140,14 +152,16 @@ const systemStatus: SystemStatus = {
     quotes_fetched: 5,
     quotes_accepted: 5,
     api_latency_ms: 12.5,
+    api_latency_endpoint: "/api/v3/ticker/24hr",
   },
 };
 
 describe("SystemPanel", () => {
-  it("shows measured API latency (SYS-015 / AUD3-003)", () => {
+  it("shows measured API latency labeled with its endpoint (SYS-015 / AUD-15)", () => {
     render(<SystemPanel system={systemStatus} />);
     expect(screen.getByText("Затримка API")).toBeInTheDocument();
-    expect(screen.getByText("12.5 мс")).toBeInTheDocument();
+    // The number must say WHICH endpoint it belongs to (AUD-15).
+    expect(screen.getByText("12.5 мс (/api/v3/ticker/24hr)")).toBeInTheDocument();
   });
 
   it("shows an honest dash before any latency exists", () => {

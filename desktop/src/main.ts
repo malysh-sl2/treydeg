@@ -11,7 +11,7 @@
  * NO trading functionality, NO exchange keys (spec section 56).
  */
 
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { spawn, type ChildProcess } from "child_process";
 import { randomBytes } from "crypto";
 import { existsSync } from "fs";
@@ -176,16 +176,19 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      devTools: isDev,
+      // DevTools only when EXPLICITLY requested via CAI_DEVTOOLS=1 — a
+      // production-like build must not ship an open devTools surface
+      // (round-4 audit AUD-17).
+      devTools: isDev && process.env.CAI_DEVTOOLS === "1",
       preload: path.join(__dirname, "preload.js"),
     },
   });
 
-  // Deny arbitrary navigation and new windows (spec section 09).
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) void shell.openExternal(url);
-    return { action: "deny" };
-  });
+  // Deny arbitrary navigation AND every new window (spec section 09).
+  // External links are never opened from the app either — that is a
+  // social-engineering surface; the user pastes URLs themselves
+  // (round-4 audit AUD-17).
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, url) => {
     // Exact-origin allowlist (audit AUD-SEC-002): parse the URL and compare
     // scheme/host/port precisely — prefix checks accept userinfo bypasses

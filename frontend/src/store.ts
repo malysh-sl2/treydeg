@@ -18,6 +18,11 @@ interface AppState {
   selectedSymbol: string;
   interval: string;
   backendReachable: boolean;
+  /** True when the LAST prices refresh got at least one answer. When false,
+   * displayed quotes are frozen — the UI must mark them (audit AUD-10). */
+  pricesFresh: boolean;
+  /** Last failure of settings persistence (default symbol/interval PUT). */
+  settingsSaveError: string | null;
   error: string | null;
 
   refreshSymbols: () => Promise<void>;
@@ -36,6 +41,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedSymbol: "BTCUSDT",
   interval: "1m",
   backendReachable: false,
+  pricesFresh: true,
+  settingsSaveError: null,
   error: null,
 
   refreshSymbols: async () => {
@@ -63,7 +70,13 @@ export const useAppStore = create<AppState>((set, get) => ({
         /* keep previous value; staleness is decided by backend freshness */
       }
     }
-    set({ prices: next, backendReachable: anyOk || get().backendReachable });
+    set({
+      prices: next,
+      backendReachable: anyOk || get().backendReachable,
+      // Zero successful fetches this round → the quotes on screen are
+      // frozen; components must mark them (audit AUD-10).
+      pricesFresh: anyOk,
+    });
   },
 
   refreshSystem: async () => {
@@ -91,8 +104,27 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  selectSymbol: (symbol) => set({ selectedSymbol: symbol }),
-  setInterval: (interval) => set({ interval }),
+  selectSymbol: (symbol) => {
+    set({ selectedSymbol: symbol });
+    // Persist the default symbol (same contract as the interval handler) —
+    // a failed PUT is surfaced in the UI, never silently dropped
+    // (round-4 audit AUD-16).
+    void api
+      .putSettings({ default_symbol: symbol })
+      .then(() => set({ settingsSaveError: null }))
+      .catch(() =>
+        set({ settingsSaveError: "Не вдалося зберегти символ за замовчуванням" }),
+      );
+  },
+  setInterval: (interval) => {
+    set({ interval });
+    void api
+      .putSettings({ default_interval: interval })
+      .then(() => set({ settingsSaveError: null }))
+      .catch(() =>
+        set({ settingsSaveError: "Не вдалося зберегти інтервал за замовчуванням" }),
+      );
+  },
 }));
 
 export function overallStatus(system: SystemStatus | null): ConnectionStatus {

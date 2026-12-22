@@ -11,20 +11,34 @@ then.
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
 
+logger = logging.getLogger(__name__)
+
 BINANCE_SPOT_BASE_URL = "https://api.binance.com"
+
+# Response used-weight window header (best-effort rate-limit observability).
+_USED_WEIGHT_HEADER = "X-MBX-USED-WEIGHT-1M"
 
 
 class BinanceAPIError(Exception):
     """Raised when Binance responds with an error or unreachable network."""
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        retry_after: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
+        # Seconds from the Retry-After header on HTTP 429/418 — the stream
+        # honours it instead of hammering a rate-limited API (audit AUD-14).
+        self.retry_after = retry_after
 
 
 class BinanceDataError(BinanceAPIError):
@@ -33,14 +47,21 @@ class BinanceDataError(BinanceAPIError):
     Raised instead of leaking KeyError/InvalidOperation out of the parsers so
     the polling loop can log it, back off and retry instead of dying
     (audit AUD-STREAM-001). status_code stays None: the HTTP call succeeded;
-    the payload itself was malformed.
+    the payload itself was malformed. The data-quality gate counts these as
+    rejected quotes (never published, last good quote kept — audit AUD-05).
     """
 
 
 # Binance event/transaction time fields (milliseconds since epoch, UTC).
 EVENT_TIME_KEYS = ("E", "T", "transactTime", "eventTime")
-# Values below this are treated as epoch SECONDS and normalized to ms.
-_EVENT_TIME_S_TO_MS_THRESHOLD = 10**12
+# Magnitude bands for normalization to epoch milliseconds (audit AUD-06):
+#   raw < 10**11   → epoch SECONDS      (now ≈ 1.7e9)  → ×1000
+#   raw < 10**14   → epoch MILLISECONDS (now ≈ 1.7e12)  → as-is
+#   raw < 10**17   → epoch MICROSECONDS (now ≈ 1.7e15)  → ÷1000 (integer)
+#   otherwise      → unknown (ns / garbage) → REJECTED, never guessed.
+_EVENT_TIME_SECONDS_MAX = 10**11
+_EVENT_TIME_MICROSECONDS_MAX = 10**14
+_EVENT_TIME_UNKNOWN_MAX = 10**17
 
 
 def extract_event_time_ms(data: dict[str, Any]) -> int | None:
@@ -50,8 +71,11 @@ def extract_event_time_ms(data: dict[str, Any]) -> int | None:
     None and freshness MUST fall back to local receive time — the local fetch
     age is explicitly NOT confirmed market-event freshness (spec 12/60,
     audit AUD-DATA-001). If the source does provide one of EVENT_TIME_KEYS it
-    is normalized: values < 10**12 are epoch seconds, otherwise milliseconds.
-    A present-but-garbage value raises BinanceDataError (never invented).
+    is normalized by magnitude (seconds / milliseconds / microseconds — see
+    the band constants above). Zero, negative, fractional, boolean or
+    unknown-magnitude (≥ 10**17, e.g. nanoseconds) values raise
+    BinanceDataError (never invented, never silently mis-scaled — audit
+    AUD-06). A missing/None field returns None.
     """
     for key in EVENT_TIME_KEYS:
         if key not in data or data[key] is None:
@@ -60,14 +84,28 @@ def extract_event_time_ms(data: dict[str, Any]) -> int | None:
         if isinstance(value, bool):
             raise BinanceDataError(f"Malformed event time field {key!r}: {value!r}")
         try:
+            if isinstance(value, float) and not value.is_integer():
+                # e.g. 1700000000.5 — truncating would invent precision.
+                raise BinanceDataError(
+                    f"Fractional event time field {key!r}: {value!r}"
+                )
             raw = int(value) if isinstance(value, (int, float)) else int(str(value).strip())
         except (TypeError, ValueError) as exc:
             raise BinanceDataError(
                 f"Malformed event time field {key!r}: {value!r}"
             ) from exc
-        if raw < 0:
-            raise BinanceDataError(f"Negative event time field {key!r}: {value!r}")
-        return raw * 1000 if raw < _EVENT_TIME_S_TO_MS_THRESHOLD else raw
+        if raw <= 0:
+            raise BinanceDataError(f"Non-positive event time field {key!r}: {value!r}")
+        if raw < _EVENT_TIME_SECONDS_MAX:
+            return raw * 1000
+        if raw < _EVENT_TIME_MICROSECONDS_MAX:
+            return raw
+        if raw < _EVENT_TIME_UNKNOWN_MAX:
+            return raw // 1000
+        raise BinanceDataError(
+            f"Unknown-magnitude event time field {key!r}: {value!r} "
+            f"(expected s / ms / µs epoch)"
+        )
     return None
 
 
@@ -90,6 +128,10 @@ class BinancePublicClient:
         # Round-trip latency of the most recent request, milliseconds.
         # Measured (perf_counter), never estimated — spec section 50 (SYS-015).
         self.last_latency_ms: float | None = None
+        # Path of the most recent request (labels the latency in the UI).
+        self.last_latency_endpoint: str | None = None
+        # Last seen used-weight for the 1-minute window (None = not reported).
+        self.last_used_weight: int | None = None
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -102,8 +144,33 @@ class BinancePublicClient:
             response = await self._client.get(path, params=params)
         except httpx.HTTPError as exc:
             self.last_latency_ms = round((_time.perf_counter() - started) * 1000, 3)
+            self.last_latency_endpoint = path
             raise BinanceAPIError(f"Network error calling {path}: {exc}") from exc
         self.last_latency_ms = round((_time.perf_counter() - started) * 1000, 3)
+        self.last_latency_endpoint = path
+        weight = response.headers.get(_USED_WEIGHT_HEADER)
+        if weight is not None:
+            try:
+                self.last_used_weight = int(weight)
+                logger.debug("binance used-weight %s for %s", weight, path)
+            except ValueError:
+                pass
+        if response.status_code in (429, 418):
+            # Rate limited: surface Retry-After so the stream can wait
+            # instead of retrying into the same wall (audit AUD-14).
+            retry_after: float | None = None
+            header = response.headers.get("Retry-After")
+            if header is not None:
+                try:
+                    retry_after = max(0.0, float(header))
+                except ValueError:
+                    retry_after = None
+            raise BinanceAPIError(
+                f"Binance returned {response.status_code} for {path} "
+                f"(rate limited, retry_after={retry_after})",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
         if response.status_code != 200:
             raise BinanceAPIError(
                 f"Binance returned {response.status_code} for {path}",
@@ -132,6 +199,13 @@ class BinancePublicClient:
             raise BinanceDataError(
                 f"bookTicker for {symbol} is not an object: {type(data).__name__}"
             )
+        # Symbol cross-check: a wrong-symbol payload must never be published
+        # under the requested key (audit AUD-01).
+        if data.get("symbol") != symbol:
+            raise BinanceDataError(
+                f"bookTicker symbol mismatch: requested {symbol}, "
+                f"got {data.get('symbol')!r}"
+            )
         try:
             parsed: dict[str, Any] = {
                 "symbol": data["symbol"],
@@ -142,6 +216,15 @@ class BinancePublicClient:
             }
         except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
             raise BinanceDataError(f"Malformed bookTicker for {symbol}: {exc}") from exc
+        # NaN / Inf / non-positive prices and quantities are never published
+        # (audit AUD-05): Decimal comparisons on NaN would raise anyway, so
+        # reject explicitly and let the quality gate count the rejection.
+        for field in ("bid_price", "ask_price", "bid_qty", "ask_qty"):
+            value = parsed[field]
+            if not value.is_finite() or value <= 0:
+                raise BinanceDataError(
+                    f"Invalid {field} for {symbol}: {value} (non-finite or non-positive)"
+                )
         parsed["event_time_ms"] = extract_event_time_ms(data)
         return parsed
 
@@ -152,8 +235,14 @@ class BinancePublicClient:
             raise BinanceDataError(
                 f"ticker_24hr for {symbol} is not an object: {type(data).__name__}"
             )
+        # Same symbol cross-check as bookTicker (audit AUD-01).
+        if data.get("symbol") != symbol:
+            raise BinanceDataError(
+                f"ticker_24hr symbol mismatch: requested {symbol}, "
+                f"got {data.get('symbol')!r}"
+            )
         try:
-            return {
+            parsed: dict[str, Any] = {
                 "symbol": data["symbol"],
                 "last_price": Decimal(str(data["lastPrice"])),
                 "price_change_percent": Decimal(str(data["priceChangePercent"])),
@@ -163,6 +252,19 @@ class BinancePublicClient:
             }
         except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
             raise BinanceDataError(f"Malformed ticker_24hr for {symbol}: {exc}") from exc
+        # price_change_percent may legitimately be negative; prices/volume
+        # may not be non-finite (audit AUD-05).
+        for field in ("last_price", "quote_volume", "high_price", "low_price"):
+            if not parsed[field].is_finite():
+                raise BinanceDataError(
+                    f"Non-finite {field} for {symbol}: {parsed[field]}"
+                )
+        if not parsed["price_change_percent"].is_finite():
+            raise BinanceDataError(
+                f"Non-finite price_change_percent for {symbol}: "
+                f"{parsed['price_change_percent']}"
+            )
+        return parsed
 
     async def klines(
         self, symbol: str, interval: str, limit: int = 200
@@ -178,11 +280,23 @@ class BinancePublicClient:
             "/api/v3/klines",
             {"symbol": symbol, "interval": interval, "limit": limit},
         )
+        # Every malformed row must become BinanceDataError, never an
+        # IndexError/InvalidOperation escaping into the endpoint as HTTP 500
+        # or a NaN candle reaching the UI (audit AUD-04).
+        if not isinstance(data, list):
+            raise BinanceDataError(
+                f"klines for {symbol} is not a list: {type(data).__name__}"
+            )
         candles: list[dict[str, Any]] = []
-        for row in data:
-            open_ms = int(row[0])
-            candles.append(
-                {
+        try:
+            for row in data:
+                if not isinstance(row, (list, tuple)) or len(row) < 8:
+                    raise BinanceDataError(
+                        f"Malformed kline row for {symbol}: {row!r}"
+                    )
+                open_ms = int(row[0])
+                close_time_ms = int(row[6])
+                candle = {
                     "open_time_ms": open_ms,
                     "open_time_utc": open_ms / 1000.0,
                     "open": Decimal(str(row[1])),
@@ -190,20 +304,34 @@ class BinancePublicClient:
                     "low": Decimal(str(row[3])),
                     "close": Decimal(str(row[4])),
                     "volume": Decimal(str(row[5])),
-                    "close_time_ms": int(row[6]),
+                    "close_time_ms": close_time_ms,
                     "quote_volume": Decimal(str(row[7])),
                 }
-            )
+                for field in ("open", "high", "low", "close", "volume", "quote_volume"):
+                    if not candle[field].is_finite():
+                        raise BinanceDataError(
+                            f"Non-finite {field} in klines for {symbol}: {candle[field]}"
+                        )
+                candles.append(candle)
+        except BinanceDataError:
+            raise
+        except (InvalidOperation, ValueError, TypeError, IndexError) as exc:
+            raise BinanceDataError(f"Malformed klines for {symbol}: {exc}") from exc
         return candles
 
 
 def compute_spread(bid: Decimal, ask: Decimal) -> dict[str, Decimal] | None:
     """Compute spread in absolute terms, percent and basis points.
 
-    Returns None when the quote is not internally consistent (bid > ask),
-    so callers can flag data-quality issues instead of publishing a
-    negative spread (spec sections 11/12: no data substitution).
+    Returns None when the quote is not internally consistent — non-finite
+    (NaN/Inf), non-positive or bid > ask — so callers can flag data-quality
+    issues instead of publishing a negative/NaN spread (spec sections 11/12:
+    no data substitution; audit AUD-05).
     """
+    # is_finite() must come first: Decimal comparisons involving NaN raise
+    # InvalidOperation instead of returning False.
+    if not bid.is_finite() or not ask.is_finite():
+        return None
     if bid <= 0 or ask <= 0 or bid > ask:
         return None
     spread = ask - bid

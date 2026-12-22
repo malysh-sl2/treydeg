@@ -218,3 +218,26 @@ def test_electron_window_has_load_fallback():
     assert "Не вдалося завантажити інтерфейс" in text, "UA error page required"
     assert "BUILD.bat" in text, "error page must point at the build script"
     assert "fallbackUsed" in text, "must not retry in a loop"
+
+
+def test_launch_scripts_generate_random_session_token():
+    """AUD-02: no literal session token may live in the launchers — each
+    run must generate a fresh random token via secrets.token_urlsafe(32)."""
+    for rel in ("scripts/START.bat", "scripts/start.sh"):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "dev-live-token" not in text, (
+            f"{rel} still contains the literal dev-live-token (audit AUD-02)"
+        )
+        assert "token_urlsafe" in text, (
+            f"{rel} must generate a per-run random token (audit AUD-02)"
+        )
+
+
+def test_security_and_binance_rows_state_limitations():
+    """AUD-12: rows whose evidence has known limits must say so in the
+    `limitations` column — a VERIFIED badge alone over-claims."""
+    rows = {row["id"]: row for row in load_requirements()}
+    for rid in ("SEC-001", "SEC-002", "BINANCE-007", "DATA-001"):
+        assert rows[rid]["limitations"].strip(), (
+            f"{rid} must fill the limitations column (round-4 audit AUD-12)"
+        )

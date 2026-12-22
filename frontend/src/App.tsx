@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { api } from "./api/client";
 import { StatusBar } from "./components/StatusBar";
 import { VirtualBanner } from "./components/VirtualBanner";
 import { SymbolTable } from "./components/SymbolTable";
@@ -30,6 +29,8 @@ export default function App() {
     selectedSymbol,
     interval,
     backendReachable,
+    pricesFresh,
+    settingsSaveError,
     error,
     refreshSymbols,
     refreshPrices,
@@ -62,9 +63,9 @@ export default function App() {
   const streamStatus = overallStatus(system);
 
   const handleIntervalChange = (tf: string) => {
+    // The store persists default_interval and surfaces PUT failures in
+    // settingsSaveError (round-4 audit AUD-16).
     setIntervalValue(tf);
-    // Persist user preference (non-fatal on failure)
-    void api.putSettings({ default_interval: tf }).catch(() => undefined);
   };
 
   return (
@@ -74,6 +75,7 @@ export default function App() {
         streamStatus={streamStatus}
         clock={clock}
         appVersion={system?.app_version ?? null}
+        settingsError={settingsSaveError}
       />
       <VirtualBanner />
       <main className="main-content">
@@ -82,9 +84,10 @@ export default function App() {
           prices={prices}
           selected={selectedSymbol}
           onSelect={selectSymbol}
+          fresh={pricesFresh}
         />
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <PriceDetail symbol={selectedSymbol} price={selectedPrice} />
+          <PriceDetail symbol={selectedSymbol} price={selectedPrice} fresh={pricesFresh} />
           <SystemPanel system={system} />
         </div>
         <PriceChart

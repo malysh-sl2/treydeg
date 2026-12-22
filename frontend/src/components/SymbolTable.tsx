@@ -13,9 +13,12 @@ interface Props {
   prices: Record<string, PriceResponse>;
   selected: string;
   onSelect: (symbol: string) => void;
+  /** False when the last prices refresh got no answers — quotes on screen
+   * are frozen and must be marked as unreachable (audit AUD-10). */
+  fresh: boolean;
 }
 
-export function SymbolTable({ symbols, prices, selected, onSelect }: Props) {
+export function SymbolTable({ symbols, prices, selected, onSelect, fresh }: Props) {
   return (
     <div className="card" style={{ gridColumn: "1 / -1" }}>
       <h2>Ринкові дані · Binance Spot</h2>
@@ -39,7 +42,9 @@ export function SymbolTable({ symbols, prices, selected, onSelect }: Props) {
           {symbols.map((info) => {
             const price = prices[info.symbol];
             const data = price?.data;
-            const status = price?.status ?? info.status;
+            // Frozen quotes (backend unreachable for prices) never keep the
+            // old «Підключено» badge — show «Зв'язку немає» instead (AUD-10).
+            const status = fresh ? (price?.status ?? info.status) : "no_data";
             const change = data?.price_change_percent_24h ?? null;
             const changeNum = change != null ? Number(change) : null;
             return (
@@ -67,9 +72,13 @@ export function SymbolTable({ symbols, prices, selected, onSelect }: Props) {
                   {formatPercent(change, 2)}
                 </td>
                 <td className="num">{formatVolume(data?.quote_volume_24h)}</td>
-                <td className="num">{formatAge(price?.freshness.age_seconds ?? info.age_seconds)}</td>
+                <td className="num">
+                  {fresh ? formatAge(price?.freshness.age_seconds ?? info.age_seconds) : "—"}
+                </td>
                 <td>
-                  <span className={`badge ${status}`}>{STATUS_LABEL_UA[status] ?? status}</span>
+                  <span className={`badge ${status}`}>
+                    {fresh ? (STATUS_LABEL_UA[status] ?? status) : "Зв'язку немає"}
+                  </span>
                 </td>
               </tr>
             );

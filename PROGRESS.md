@@ -138,3 +138,36 @@
 (`script-src 'self' 'unsafe-inline'`, `ws://127.0.0.1:5173`) — плагін працює.
 
 **Не перевірено (чесно):** реальний запуск `.bat`/Electron на Windows 11 — UNVERIFIED до підтвердження користувачем; браузерний рендер/HMR у GUI-середовищі — UNVERIFIED (конфігурація CSP верифікована curl + тестами); живі котирування Binance — BLOCKED у sandbox; Етапи 03+ (фінансове ядро, risk, ML) — NOT_STARTED, аудит-фікси їх не стосуються.
+
+## Сесія 3 — 2026-12-22 (усунення знахідок аудиту раунду 4)
+
+Джерело завдання: незалежний аудит (`AUDIT_REPORT.md`, 2026-12-22, sandbox `/tmp/cai-audit`), HEAD `3a63dad`. Вердикт: **PASS WITH WARNINGS** для етапів 00–02; 21 знахідка AUD-01…AUD-21 + 8 потенційних P-01…P-08; повний V3.0 не прийнято (етапи 03–24 чесно NOT_STARTED).
+
+### Що зроблено (гейт §9: HIGH → решта)
+1. **AUD-01 (HIGH):** парсери `book_ticker`/`ticker_24hr` звіряють `symbol` із запитаним — чужий символ → `BinanceDataError` → відмова гейта + `rejected_quotes`.
+2. **AUD-02 (HIGH):** `dev-live-token` видалено з `START.bat`/`start.sh`; токен = `secrets.token_urlsafe(32)` **на кожен запуск**, лише через env, без логування; статичний охоронний тест.
+3. **AUD-03 (HIGH):** `validate_setting()` — єдине джерело правил для `_load`/`update`/lifespan: явний відмов від `bool`, `isfinite`, діапазон `[1,3600]`, типи; пошкоджений `settings.json` не вбиває старт.
+4. **AUD-04/05:** `klines` повністю під контролем `BinanceDataError` (→502, не 500); NaN/Inf/від'ємні — відмова; `compute_spread` перевіряє `is_finite()` перед порівняннями; `rejected_quotes` росте і на malformed.
+5. **AUD-06:** event-time за величиною (s/ms/µs → мс); 0/дробові/bool/ns → відмова.
+6. **AUD-08/09:** `python -m app` біндить `Settings.host/port` (тест); лог старту без хибного `port=`; `setup_logging` ідемпотентний; лінивий `app` (PEP-562) — імпорт модуля не чіпає data dir.
+7. **AUD-10:** `pricesFresh` у store → таблиця/деталі «Зв'язку немає» при замерзлих цінах; графік — нотатка «дані застарілі» після 3 невдалих оновлень.
+8. **AUD-11:** свічки віддають `fetched_at_ms`, `last_is_closed`, `close_time_ms`.
+9. **AUD-12/13:** `docs/evidence/BINANCE-007-2026-12-21-userpc.md`; `limitations` заповнено для SEC-001/002/BINANCE-007/DATA-001 (+охоронний тест); README_UA без суперечності UNVERIFIED; KI-14 (гранулярність матриці).
+10. **AUD-14:** `Retry-After` на 429/418 → `BinanceAPIError.retry_after` → стрім чекає `max(backoff, retry_after)`; PUT `<1 с` → 400; `bool` → 4xx; вага `X-MBX-USED-WEIGHT` логується.
+11. **AUD-15/16:** «Затримка API» з ендпойнтом; символ/інтервал персистуються у store, помилка PUT — у статусбарі.
+12. **AUD-17:** DevTools лише `CAI_DEVTOOLS=1`; вікна/зовнішні лінки — deny-all (без `openExternal`).
+13. **AUD-18/19:** `httpx`/`uvicorn.access` → WARNING; конвертер логів `gmtime(record.created)`; диск на томі `data_dir`; CPU з інтервалом 0.1 с.
+14. **P-02/P-07:** тести відмови `file:`/`data:`; `start.sh` trap вбиває обидві дитини.
+15. **ADR-008/009/010** у `DECISIONS.md` (mid-спред, receive-time свіжість, Decimal/Number).
+
+### Фактичні результати тестів (сесія 3)
+| Команда | Результат |
+|---|---|
+| `backend: python -m pytest -q` | **143 passed** (було 80) |
+| `frontend: tsc --noEmit` | **0 помилок** (strict) |
+| `frontend: vitest run` | **31 passed** (було 24) |
+| `desktop: tsc --noEmit` | **0 помилок** |
+| `desktop: npm test` (node --test) | **14 passed** (було 13) |
+| `scripts/run_tests.sh` | ALL TESTS PASSED |
+
+**Не перевірено (чесно):** живі `.bat`/Electron на Windows — очікує користувача (KI-02, SYS-016); самі токени/запуск скриптів на Windows — статично перевірено, виконання на ПК — ні; етапи 03+ — NOT_STARTED (гейт §9 виконано, можна починати).

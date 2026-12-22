@@ -62,12 +62,18 @@ export interface Candle {
   close: string;
   volume: string;
   quote_volume: string;
+  /** Binance close time (ms) — lets the UI tell a forming candle from a final one. */
+  close_time_ms?: number;
 }
 
 export interface CandlesResponse {
   symbol: string;
   interval: string;
   count: number;
+  /** Local server clock at fetch time (ms) — age the candle data against it. */
+  fetched_at_ms: number;
+  /** Null only when the candle list is empty; false = the last candle is still forming. */
+  last_is_closed: boolean | null;
   candles: Candle[];
 }
 
@@ -99,6 +105,8 @@ export interface SystemStatus {
     quotes_accepted: number;
     /** Measured round-trip latency of the last Binance request, ms (null before the first request). */
     api_latency_ms: number | null;
+    /** Path of the endpoint the latency belongs to (null before the first request). */
+    api_latency_endpoint: string | null;
   };
 }
 

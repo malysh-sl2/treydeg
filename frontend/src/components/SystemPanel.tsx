@@ -63,7 +63,10 @@ export function SystemPanel({ system }: Props) {
         <div className="sys-item">
           <div className="sys-label">Затримка API</div>
           <div className="sys-value" style={{ fontSize: 13 }}>
-            {stream?.api_latency_ms != null ? `${stream.api_latency_ms} мс` : "—"}
+            {/* Label the endpoint the latency belongs to (audit AUD-15). */}
+            {stream?.api_latency_ms != null
+              ? `${stream.api_latency_ms} мс${stream.api_latency_endpoint ? ` (${stream.api_latency_endpoint})` : ""}`
+              : "—"}
           </div>
         </div>
         <div className="sys-item">

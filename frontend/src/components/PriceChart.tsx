@@ -38,6 +38,11 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
   // Newest candle time currently drawn — lets background refreshes use
   // series.update() instead of setData() (which would reset the zoom).
   const lastCandleTimeRef = useRef<number | null>(null);
+  // Consecutive background refresh failures — after 3 the chart must TELL
+  // the user its data is frozen instead of staying silently stale
+  // (round-4 audit AUD-10).
+  const failStreakRef = useRef(0);
+  const [staleNote, setStaleNote] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -90,7 +95,10 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
       api
         .candles(symbol, interval, 150)
         .then((res) => {
-          if (cancelled || !seriesRef.current) return;
+          if (cancelled) return;
+          failStreakRef.current = 0;
+          setStaleNote(false);
+          if (!seriesRef.current) return;
           // Background tick with no data: keep the last good chart as-is.
           if (!initial && res.candles.length === 0) return;
           const data = toSeriesData(res.candles);
@@ -118,8 +126,13 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
           if (initial) {
             setError(err instanceof Error ? err.message : "Помилка завантаження свічок");
             setLoading(false);
+          } else {
+            // Background refresh failures stay silent for the chart itself —
+            // never blank it — but after 3 in a row the stale note tells the
+            // user the data stopped updating (AUD-10).
+            failStreakRef.current += 1;
+            if (failStreakRef.current >= 3) setStaleNote(true);
           }
-          // Background refresh failures are silent — never blank the chart.
         });
     };
 
@@ -158,6 +171,12 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
         {lastCandle
           ? `Остання свічка: O ${lastCandle.open} · H ${lastCandle.high} · L ${lastCandle.low} · C ${lastCandle.close} (час UTC)`
           : "Свічки відсутні — немає даних"}
+        {staleNote && (
+          <span style={{ color: "var(--warning)" }}>
+            {" "}
+            · оновлення не вдалося — дані застарілі
+          </span>
+        )}
       </div>
     </div>
   );

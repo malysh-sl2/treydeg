@@ -9,8 +9,8 @@ SYS-005,63,P0,00,HARDWARE_PROFILE.md,VERIFIED,,,,,file exists,,0.1.0
 SYS-006,59,P0,00,Initial requirements matrix,VERIFIED,,,,,REQUIREMENTS_MATRIX.md + requirements.csv,,0.1.0
 SYS-010,68,P0,01,FastAPI backend starts and responds,VERIFIED,,,,GET /api/health,,,0.1.0
 SYS-011,09,P0,01,Listen only 127.0.0.1,VERIFIED,,backend/app/config.py,tests/test_config_loopback.py,unit test config,pytest test_config_loopback.py passed 2026-12-21,,0.1.0
-SEC-001,09,P0,01,Session token auth for local API,VERIFIED,,,,401 without token,,,0.1.0
-SEC-002,09,P0,01,Origin check no open CORS,VERIFIED,,,,middleware unit test,,,0.1.0
+SEC-001,09,P0,01,Session token auth for local API,VERIFIED,,,,401 without token,,token is per-run random via secrets.token_urlsafe in START.bat/start.sh (AUD-02); Electron mints its own per-session token; token travels via env only never logged; no literal secret in repo,0.1.0
+SEC-002,09,P0,01,Origin check no open CORS,VERIFIED,,,,middleware unit test,,missing Origin header is accepted when the token is valid (curl / non-browser clients - P-04); browser origins restricted to the local app pages; token remains mandatory for every non-public path,0.1.0
 SEC-003,09,P0,01,Electron secure defaults,TESTED,desktop,,typecheck; security review,contextIsolation sandbox no nodeIntegration,,GUI run blocked in sandbox,0.1.0
 UI-001,48,P0,01,Ukrainian UI dark theme,TESTED,,,,palette compliance review,,,0.1.0
 UI-002,48,P0,01,Virtual trading banner always visible,VERIFIED,,,,component test,,,0.1.0
@@ -25,7 +25,7 @@ BINANCE-002,11,P0,02,Registry of 5 default symbols,TESTED,,,,GET /api/market/sym
 BINANCE-003,11,P0,02,Last price bid ask spread percent bps volume,TESTED,,,,pytest spread math bid<=ask,,,0.1.0
 BINANCE-004,11,P0,02,OHLCV candles and chart UI,TESTED,,,,GET /api/market/candles,,,0.1.0
 BINANCE-005,11,P0,02,Connection status connected stale disconnected,TESTED,,,,pytest staleness,,,0.1.0
-DATA-001,12,P0,02,Freshness thresholds per data type UTC,TESTED,,,,pytest freshness,,,0.1.0
+DATA-001,12,P0,02,Freshness thresholds per data type UTC,TESTED,,,,pytest freshness,,covers LOCAL receive-time thresholds only (poll/backoff/staleness pytest); per-type thresholds event-time from a source and candles freshness are NOT_STARTED (stages 07/24) - no tests yet; bookTicker carries no exchange timestamp so freshness_basis=local_receive_time,0.1.0
 DATA-002,11,P0,02,Auto reconnect exponential backoff,TESTED,,,,pytest backoff,,,0.1.0
 DATA-003,12,P0,02,No data substitution stale flag,TESTED,,,,pytest no fake refresh,,,0.1.0
 BINANCE-006,48,P0,02,Symbol switching in UI,TESTED,,,,integration scenario,,,0.1.0
@@ -33,7 +33,7 @@ DATA-004,12,P0,02,Duplicate and gap checks on stream,NOT_STARTED,,,,pytest,,"RES
 SYS-015,50,P0,02,System panel CPU RAM DISK BINANCE LATENCY,TESTED,,frontend/src/components/SystemPanel.tsx,tests/test_api_contract.py + components.test,GET /api/system/status + SystemPanel latency row,pytest api_latency_ms + vitest SystemPanel latency row 2026-12-21,,0.1.0
 UI-010,48,P0,02,Opportunity list price bid ask spread volume time,TESTED,,,,formatting tests,,,0.1.0
 TEST-003,60,P0,02,Test groups: binance api time formats freshness reconnect,TESTED,,,,"pytest -k ""binance or freshness or reconnect""",,,0.1.0
-BINANCE-007,11,P0,02,Live confirmation of real Binance data,VERIFIED,,backend/app/market_data/binance_client.py,live run on user PC,5/5 symbols HTTP 200 from api.binance.com,backend log user PC 2026-12-21 20:52 screenshot,,0.1.0
+BINANCE-007,11,P0,02,Live confirmation of real Binance data,VERIFIED,,backend/app/market_data/binance_client.py,live run on user PC,5/5 symbols HTTP 200 from api.binance.com,backend log user PC 2026-12-21 20:52 screenshot + docs/evidence/BINANCE-007-2026-12-21-userpc.md,user-attested screenshot (no raw log file in repo); independent auditor could not reach api.binance.com - UNVERIFIED on their side; sandbox here still blocks live Binance (KI-01),0.1.0
 SYS-016,62,P0,02,Electron window launch and backend autostart,BLOCKED,,,,,requires Windows GUI,BLOCKED in sandbox no display,0.1.0
 LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,NOT_STARTED,,,,,,,0.1.0
 FEE-001,17,P0,04,BNB fee engine golden tests 01-09,NOT_STARTED,,,,,,,0.1.0

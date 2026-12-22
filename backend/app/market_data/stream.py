@@ -44,6 +44,7 @@ from typing import Any
 
 from app.market_data.binance_client import (
     BinanceAPIError,
+    BinanceDataError,
     BinancePublicClient,
     compute_spread,
 )
@@ -94,7 +95,10 @@ class StreamStats:
     failed_cycles: int = 0
     quotes_fetched: int = 0  # transport-level success (HTTP + parse ok)
     quotes_accepted: int = 0  # passed the data-quality gate and was published
-    rejected_quotes: int = 0  # quality-gate rejections (kept last good quote)
+    # Rejections by the data-quality gate OR malformed/mismatched payloads —
+    # both keep the last good quote and must be visible in the counter
+    # (round-4 audit AUD-05).
+    rejected_quotes: int = 0
     last_error: str | None = None
     last_success_at: float | None = None
     consecutive_failures: int = 0
@@ -212,8 +216,18 @@ class MarketDataStream:
 
     # ------------------------------------------------------------------ cycle
 
-    def _register_failure(self, errors: list[str], fetched: int | None = None) -> None:
-        """Record a failed cycle and compute the backoff delay (never raises)."""
+    def _register_failure(
+        self,
+        errors: list[str],
+        fetched: int | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        """Record a failed cycle and compute the backoff delay (never raises).
+
+        ``retry_after`` carries the largest Retry-After header seen this
+        cycle (HTTP 429/418): when present the wait is at least that long —
+        retrying into a rate limit only extends it (audit AUD-14).
+        """
         self._stats.failed_cycles += 1
         self._stats.consecutive_failures += 1
         self._stats.last_error = "; ".join(errors)[:500]
@@ -221,6 +235,8 @@ class MarketDataStream:
             BACKOFF_MAX_SECONDS,
             BACKOFF_BASE_SECONDS * (2 ** (self._stats.consecutive_failures - 1)),
         )
+        if retry_after is not None and retry_after > delay:
+            delay = retry_after
         self._stats.next_retry_delay = delay
         fetched_part = (
             f"{fetched}/{len(self._symbols)} fetched" if fetched is not None else "cycle error"
@@ -245,6 +261,7 @@ class MarketDataStream:
         fetched = 0
         accepted = 0
         errors: list[str] = []
+        retry_after: float | None = None
         for symbol in self._symbols:
             try:
                 book = await self._client.book_ticker(symbol)
@@ -254,9 +271,18 @@ class MarketDataStream:
                     accepted += 1
                 else:
                     errors.append(f"{symbol}: rejected by data-quality gate")
-            except BinanceAPIError as exc:
-                # Includes BinanceDataError (malformed payload).
+            except BinanceDataError as exc:
+                # Malformed/mismatched payload: HTTP worked, the DATA is
+                # unusable — count it as a quality rejection so
+                # `rejected_quotes` reflects reality (audit AUD-05), and
+                # keep the last good quote (no substitution).
                 errors.append(f"{symbol}: {exc}")
+                self._stats.rejected_quotes += 1
+            except BinanceAPIError as exc:
+                # Transport-level (network / HTTP status), incl. rate limits.
+                errors.append(f"{symbol}: {exc}")
+                if exc.retry_after is not None:
+                    retry_after = max(retry_after or 0.0, exc.retry_after)
             except Exception as exc:  # noqa: BLE001 — one bad symbol must not kill the cycle
                 errors.append(f"{symbol}: unexpected {type(exc).__name__}: {exc}")
 
@@ -276,7 +302,7 @@ class MarketDataStream:
             self._stats.last_success_at = time.time()
             return True
 
-        self._register_failure(errors, fetched=fetched)
+        self._register_failure(errors, fetched=fetched, retry_after=retry_after)
         return False
 
     async def _apply_quote(

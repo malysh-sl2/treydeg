@@ -25,7 +25,7 @@ from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app import __version__
 from app.config import Settings
@@ -33,7 +33,7 @@ from app.market_data.binance_client import BinanceAPIError, BinancePublicClient
 from app.market_data.registry import DEFAULT_SYMBOLS, SYMBOL_BY_CODE
 from app.market_data.stream import MarketDataStream
 from app.security import LocalSecurityMiddleware
-from app.settings_store import SettingsStore
+from app.settings_store import SettingsStore, validate_setting
 from app.system_monitor import collect_system_status
 
 logger = logging.getLogger("cai.backend")
@@ -41,8 +41,20 @@ logger = logging.getLogger("cai.backend")
 VALID_INTERVALS = frozenset({"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"})
 
 
+# The single RotatingFileHandler installed by setup_logging. Tracked so
+# repeated calls (tests create many apps) REPLACE it instead of stacking
+# duplicate handlers (round-4 audit AUD-09).
+_FILE_HANDLER: logging.Handler | None = None
+
+
 def setup_logging(data_dir: Path) -> None:
-    """Structured-ish logging: English messages, rotating files + stderr."""
+    """Structured-ish logging: English messages, rotating files + stderr.
+
+    Idempotent: N calls keep exactly one stream handler + one file handler
+    (AUD-09). Also quiets the httpx/uvicorn.access request-log flood on
+    Windows startup (AUD-18).
+    """
+    global _FILE_HANDLER
     log_dir = data_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     root = logging.getLogger()
@@ -51,19 +63,27 @@ def setup_logging(data_dir: Path) -> None:
         "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%SZ",
     )
-    # UTC timestamps
-    from datetime import datetime, timezone
-
-    fmt.converter = lambda *args: time.gmtime()  # type: ignore[assignment]
+    # UTC timestamps: gmtime(record.created) — the converter receives the
+    # record and must reflect its creation time (audit AUD-18).
+    fmt.converter = lambda record: time.gmtime(record.created)  # type: ignore[assignment]
     if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
         stream = logging.StreamHandler()
         stream.setFormatter(fmt)
         root.addHandler(stream)
+    if _FILE_HANDLER is not None:
+        root.removeHandler(_FILE_HANDLER)
+        _FILE_HANDLER.close()
     file_handler = logging.handlers.RotatingFileHandler(
         log_dir / "backend.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
     )
     file_handler.setFormatter(fmt)
     root.addHandler(file_handler)
+    _FILE_HANDLER = file_handler
+    # httpx logs every request at INFO (a wall of lines on uvicorn startup)
+    # and uvicorn.access duplicates them — keep both at WARNING (AUD-18).
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpxcore").setLevel(logging.WARNING)
+    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 
 def _dec_to_str(value: Decimal | None) -> str | None:
@@ -75,6 +95,14 @@ class SettingsPayload(BaseModel):
     default_interval: str | None = Field(default=None, max_length=8)
     poll_interval_seconds: float | None = Field(default=None, gt=0, le=3600)
     stale_after_seconds: float | None = Field(default=None, gt=0, le=3600)
+
+    @field_validator("poll_interval_seconds", "stale_after_seconds", mode="before")
+    @classmethod
+    def _reject_bool_timing(cls, value: Any) -> Any:
+        """bool is an int subclass: pydantic would coerce True → 1.0 (AUD-03)."""
+        if isinstance(value, bool):
+            raise ValueError("boolean is not allowed for timing settings")
+        return value
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -113,9 +141,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.started_at = time.time()
         stream.start()
         logger.info(
-            "backend started version=%s port=%d data_dir=%s",
+            "backend started version=%s data_dir=%s",
             __version__,
-            settings.port,
             settings.data_dir,
         )
         try:
@@ -180,6 +207,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # Measured round-trip latency of the last Binance request (ms);
                 # None until the first request completes (audit AUD3-003).
                 "api_latency_ms": request.app.state.client.last_latency_ms,
+                # Which endpoint that latency belongs to (audit AUD-15).
+                "api_latency_endpoint": request.app.state.client.last_latency_endpoint,
             },
         }
 
@@ -265,10 +294,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        fetched_at_ms = int(time.time() * 1000)
+        # Is the LAST candle still forming? Its close_time_ms vs the server
+        # clock decides — the UI must not treat a forming candle as final
+        # (round-4 audit AUD-11 / DATA-001).
+        if candles:
+            last_is_closed: bool | None = candles[-1]["close_time_ms"] <= fetched_at_ms
+        else:
+            last_is_closed = None
         return {
             "symbol": symbol,
             "interval": interval,
             "count": len(candles),
+            "fetched_at_ms": fetched_at_ms,
+            "last_is_closed": last_is_closed,
             "candles": [
                 {
                     "open_time_ms": c["open_time_ms"],
@@ -279,6 +318,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "close": str(c["close"]),
                     "volume": str(c["volume"]),
                     "quote_volume": str(c["quote_volume"]),
+                    "close_time_ms": c["close_time_ms"],
                 }
                 for c in candles
             ],
@@ -301,6 +341,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="Unknown default_symbol")
         if "default_symbol" in values:
             values["default_symbol"] = values["default_symbol"].upper()
+        # Timing: same rules as the file-level validator — a sub-second or
+        # out-of-range value must be a 400, never silently "kept as default"
+        # while the PUT reports 200 (round-4 audit AUD-14/AUD-03).
+        for key in ("poll_interval_seconds", "stale_after_seconds"):
+            if key in values and validate_setting(key, values[key]) is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid {key}: expected a finite number in [1, 3600]",
+                )
+        poll = values.get("poll_interval_seconds")
+        stale = values.get("stale_after_seconds")
+        if poll is not None and stale is not None and stale <= poll:
+            # Accepted but warned: a staleness threshold not larger than the
+            # poll cycle makes every quote look stale right after arrival.
+            logger.warning(
+                "settings: stale_after_seconds (%.3f) <= poll_interval_seconds (%.3f) "
+                "— staleness thresholds will be ineffective",
+                stale,
+                poll,
+            )
         updated = store.update(values)
         # Apply timing to the LIVE stream immediately: settings.json,
         # /api/settings and /api/system/status must never contradict each
@@ -322,4 +382,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
+# The FastAPI instance is created lazily (PEP 562): importing this module
+# must NOT build an app, open log files or touch the data dir — only
+# `uvicorn app.main:app` (or an explicit access) does (round-4 audit
+# AUD-09; `uvicorn` resolves the attribute via getattr, so the import
+# string keeps working).
+_app: FastAPI | None = None
+
+
+def __getattr__(name: str) -> Any:
+    global _app
+    if name == "app":
+        if _app is None:
+            _app = create_app()
+        return _app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

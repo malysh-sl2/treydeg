@@ -77,8 +77,10 @@ curl -H "X-Session-Token: dev-local-token" "http://127.0.0.1:8420/api/market/can
   (`export CAI_SESSION_TOKEN=...` / `set CAI_SESSION_TOKEN=...`) і
   використовуйте його в `X-Session-Token`; для vite — те саме значення у
   `VITE_SESSION_TOKEN`;
-- **scripts/START.bat і scripts/start.sh:** підставляють спільний dev-токен
-  `dev-live-token` для backend і frontend автоматично;
+- **scripts/START.bat і scripts/start.sh:** генерують **випадковий токен на
+  КОЖЕН запуск** (`secrets.token_urlsafe(32)`) і передають його backend'у та
+  vite через середовище — у репозиторії немає буквального секрету
+  (audit round-4 AUD-02); токен ніколи не логується і не виводиться;
 - **Electron:** main-процес генерує випадковий токен на кожен сеанс;
   renderer додає його до запитів локального API лише через обмежений
   preload-модуль (токен не читається з process.env у renderer).
@@ -128,6 +130,6 @@ CryptoAIScalperPro/
 
 ## Обмеження поточної версії
 
-- **Статус живої Binance-інтеграції: `UNVERIFIED`**, доки не підтверджено на ПК користувача (sandbox блокує мережу до Binance — `KNOWN_ISSUES.md` KI-01).
+- **Статус живої Binance-інтеграції: `VERIFIED`** за скріншотом ПК користувача (2026-12-21, `BINANCE-007`; доказ — `docs/evidence/BINANCE-007-2026-12-21-userpc.md`). Незалежний аудитор підтвердити не міг (його sandbox без доступу до Binance), а цей sandbox теж блокує мережу — `KNOWN_ISSUES.md` KI-01.
 - Ledger, Paper Trading, Risk, ML, Backtesting — етапи 03+; у меню позначаються «У розробці».
 - Статистична перевага не досліджена; система не обіцяє прибутку.

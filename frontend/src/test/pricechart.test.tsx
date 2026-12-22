@@ -51,7 +51,14 @@ function mkCandle(time: number, close: number): Candle {
 }
 
 function mkResponse(candles: Candle[]): CandlesResponse {
-  return { symbol: "BTCUSDT", interval: "1m", count: candles.length, candles };
+  return {
+    symbol: "BTCUSDT",
+    interval: "1m",
+    count: candles.length,
+    fetched_at_ms: 1_700_000_000_000,
+    last_is_closed: true,
+    candles,
+  };
 }
 
 describe("PriceChart live refresh", () => {
@@ -111,6 +118,38 @@ describe("PriceChart live refresh", () => {
     expect(screen.queryByText(/Помилка/)).toBeNull();
     expect(seriesMock.setData).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Остання свічка/)).toBeInTheDocument();
+    // One failure is not yet "stale" — no warning note after a single miss.
+    expect(screen.queryByText(/дані застарілі/)).toBeNull();
+  });
+
+  it("warns that data is stale after 3 consecutive failed refreshes (AUD-10)", async () => {
+    render(<PriceChart symbol="BTCUSDT" interval="1m" onIntervalChange={() => {}} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(seriesMock.setData).toHaveBeenCalledTimes(1);
+
+    candlesMock.mockRejectedValueOnce(new Error("down 1"));
+    candlesMock.mockRejectedValueOnce(new Error("down 2"));
+    candlesMock.mockRejectedValueOnce(new Error("down 3"));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000); // failure #1
+    });
+    expect(screen.queryByText(/дані застарілі/)).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000); // failure #2
+    });
+    expect(screen.queryByText(/дані застарілі/)).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000); // failure #3
+    });
+
+    // The note appears, but the last good chart stays rendered — never blanked.
+    expect(screen.getByText(/дані застарілі/)).toBeInTheDocument();
+    expect(screen.getByText(/Остання свічка/)).toBeInTheDocument();
+    expect(screen.queryByText(/Помилка/)).toBeNull();
+    expect(seriesMock.setData).toHaveBeenCalledTimes(1);
   });
 
   it("restarts the poll when the interval changes", async () => {

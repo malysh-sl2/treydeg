@@ -12,18 +12,23 @@ import {
 interface Props {
   symbol: string;
   price: PriceResponse | undefined;
+  /** False when quotes are frozen (backend did not answer the last refresh)
+   * — the status must not present stale data as connected (audit AUD-10). */
+  fresh?: boolean;
 }
 
-export function PriceDetail({ symbol, price }: Props) {
+export function PriceDetail({ symbol, price, fresh = true }: Props) {
   const data = price?.data;
-  const status = price?.status ?? "no_data";
+  const status = fresh ? (price?.status ?? "no_data") : "no_data";
   return (
     <div className="card">
       <h2>Деталі · {symbol}</h2>
       <div className="detail-list">
         <div className="detail-row">
           <span className="label">Статус даних</span>
-          <span className={`badge ${status}`}>{STATUS_LABEL_UA[status] ?? status}</span>
+          <span className={`badge ${status}`}>
+            {fresh ? (STATUS_LABEL_UA[status] ?? status) : "Зв'язку немає"}
+          </span>
         </div>
         <div className="detail-row">
           <span className="label">Остання ціна</span>
@@ -57,7 +62,9 @@ export function PriceDetail({ symbol, price }: Props) {
         </div>
         <div className="detail-row">
           <span className="label">Вік даних</span>
-          <span className="value">{formatAge(price?.freshness.age_seconds ?? null)}</span>
+          <span className="value">
+            {fresh ? formatAge(price?.freshness.age_seconds ?? null) : "—"}
+          </span>
         </div>
         <div className="detail-row">
           <span className="label">Отримано (Kyiv)</span>
