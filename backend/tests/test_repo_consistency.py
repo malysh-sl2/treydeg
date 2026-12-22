@@ -251,3 +251,16 @@ def test_security_and_binance_rows_state_limitations():
         assert rows[rid]["limitations"].strip(), (
             f"{rid} must fill the limitations column (round-4 audit AUD-12)"
         )
+
+
+def test_favicon_assets_ship_with_the_app():
+    """favicon.ico returned 404 in the user's console (2026-12-22): the
+    icon must be declared in index.html AND present under public/."""
+    html = (REPO_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert 'rel="icon"' in html, "index.html must declare an icon"
+    assert "favicon.svg" in html and "favicon.ico" in html
+    for name in ("favicon.svg", "favicon.ico"):
+        asset = REPO_ROOT / "frontend" / "public" / name
+        assert asset.is_file() and asset.stat().st_size > 0, (
+            f"frontend/public/{name} missing or empty"
+        )

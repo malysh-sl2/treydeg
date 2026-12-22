@@ -9,6 +9,14 @@ import viteConfig from "../../vite.config.ts?raw";
  * these tests pin the configuration that makes it possible.
  */
 
+describe("icons (favicon 404 fix, user report 2026-12-22)", () => {
+  it("index.html declares an icon so browsers stop auto-requesting /favicon.ico", () => {
+    expect(html).toContain('rel="icon"');
+    expect(html).toContain("favicon.svg");
+    expect(html).toContain("favicon.ico");
+  });
+});
+
 describe("production CSP (AUD3-006)", () => {
   it("index.html ships a strict CSP without script unsafe-inline", () => {
     expect(html).toContain('http-equiv="Content-Security-Policy"');

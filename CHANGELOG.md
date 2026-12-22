@@ -2,6 +2,12 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-22 (favicon: 404 у консолі браузера)
+
+### Виправлено
+1. **Звіт користувача (F12):** `/favicon.ico` → `404 Not Found` — у `index.html` не було жодного `<link rel="icon">`, а каталогу `frontend/public/` не існувало (браузер сам робить запит `/favicon.ico` без оголошення іконки). Додано `public/favicon.svg` (основна іконка: темне тло + три свічки бренду, палітра `--bg-card`/`--buy`/`--sell`) і згенерований `favicon.ico` (32×32 + 16×16, 32 bpp, з прозорими кутами); обидва оголошені в `index.html` **відносними** шляхами (`base: './'` — працює і в dev, і в Electron `file://`). CSP (`img-src 'self' data:`) пропускає обидва.
+2. Тести: `csp.test.ts` (оголошення в HTML) + `test_repo_consistency.py` (файли існують і не порожні). Живий доказ на dev-сервері: `GET /favicon.ico` → **200 `image/x-icon`** (5430 Б), `GET /favicon.svg` → 200.
+
 ## [0.1.0-dev] — 2026-12-22 (audit round-4: виправлення знахідок)
 
 Незалежний аудит (`AUDIT_REPORT.md`, 2026-12-22): **PASS WITH WARNINGS** для

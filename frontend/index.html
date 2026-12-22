@@ -14,6 +14,13 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8420 ws://127.0.0.1:8420; object-src 'none'; base-uri 'self'; form-action 'none'"
     />
+    <!--
+      Icons: SVG is the primary (crisp at any size); the .ico satisfies
+      legacy/direct /favicon.ico requests that caused a 404 in the console
+      (user report 2026-12-22). Relative paths respect base './'.
+    -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" href="./favicon.ico" sizes="32x32" />
     <title>Crypto AI Scalper Pro</title>
   </head>
   <body>
