@@ -225,6 +225,11 @@ def test_electron_window_has_load_fallback():
     # The dev loadURL rejection must be caught — otherwise Electron prints
     # an unhandled "ERR_CONNECTION_REFUSED" warning (user log 2026-12-22).
     assert "fallback на frontend/dist" in text, "loadURL must have a .catch"
+    # Probe-before-loadURL (user log 2026-12-22 18:30): Electron's internal
+    # "Failed to load URL" warning survives a .catch, and the failed-then-
+    # retry navigation pair aborts with ERR_ABORTED (-3). vite must be
+    # probed first; when it is down the built files load directly.
+    assert "AbortSignal.timeout" in text, "must probe the dev server first"
     # Electron's userData (...\Roaming\Electron in dev) must NOT become the
     # backend data dir — settings/logs stay in APPDATA\CryptoAIScalperPro
     # (shared with START.bat).

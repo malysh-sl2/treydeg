@@ -237,25 +237,44 @@ function createWindow(): void {
     },
   );
 
-  if (isDev) {
-    // vite may be down when RUN_ELECTRON is used standalone: the
-    // did-fail-load handler above performs the fallback to the built
-    // files; catching here only silences Electron's unhandled-rejection
-    // warning "Failed to load URL ... ERR_CONNECTION_REFUSED" and prints
-    // one clear line instead (user log 2026-12-22).
-    void mainWindow
-      .loadURL("http://127.0.0.1:5173")
-      .catch((err: unknown) =>
+  const loadUi = async (): Promise<void> => {
+    if (isDev) {
+      // Probe the dev server BEFORE loadURL (user log 2026-12-22 18:30):
+      // a failed loadURL makes Electron print an internal
+      // "Failed to load URL ... ERR_CONNECTION_REFUSED" warning that a
+      // .catch cannot suppress, and the retry navigation pair surfaces as
+      // ERR_ABORTED (-3). When vite is down we go straight to the built
+      // files — one clear line, no warning, no abort.
+      const devUp = await fetch("http://127.0.0.1:5173", {
+        signal: AbortSignal.timeout(750),
+      })
+        .then((res) => res.ok)
+        .catch(() => false);
+      if (devUp) {
+        try {
+          await mainWindow?.loadURL("http://127.0.0.1:5173");
+          return;
+        } catch (err: unknown) {
+          console.warn(
+            "[main] dev UI 127.0.0.1:5173 не завантажився — fallback на frontend/dist:",
+            err instanceof Error ? err.message : err,
+          );
+        }
+      } else {
         console.warn(
-          "[main] dev UI 127.0.0.1:5173 не завантажився — fallback на frontend/dist:",
-          err,
-        ),
-      );
-  } else if (existsSync(builtIndexHtml)) {
-    void mainWindow.loadFile(builtIndexHtml);
-  } else {
-    void mainWindow.loadURL(errorPageUrl);
-  }
+          "[main] dev UI 127.0.0.1:5173 недоступний — fallback на frontend/dist (vite не запущено)",
+        );
+      }
+    }
+    if (existsSync(builtIndexHtml)) {
+      await mainWindow?.loadFile(builtIndexHtml);
+    } else {
+      await mainWindow?.loadURL(errorPageUrl);
+    }
+  };
+  void loadUi().catch((err: unknown) => {
+    console.error("[main] не вдалося завантажити UI:", err);
+  });
 
   mainWindow.on("closed", () => {
     mainWindow = null;
