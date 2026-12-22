@@ -387,6 +387,39 @@ def test_setup_logging_idempotent(tmp_path, monkeypatch):
         main_module._FILE_HANDLER = saved_handler
 
 
+def test_log_formatter_converts_epoch_timestamp(tmp_path):
+    """AUD-18: Formatter.converter receives record.created (a float epoch
+    seconds value), NOT the LogRecord — a converter written as
+    `lambda record: ...record.created` crashed every emit with
+    AttributeError: 'float' object has no attribute 'created'
+    (user report 2026-12-22 on Windows)."""
+    import app.main as main_module
+
+    root = logging.getLogger()
+    saved_handler = main_module._FILE_HANDLER
+    saved_handlers = list(root.handlers)
+    try:
+        main_module.setup_logging(tmp_path / "logdir")
+        handler = main_module._FILE_HANDLER
+        assert handler is not None and handler.formatter is not None
+        record = logging.LogRecord(
+            "cai.test", logging.INFO, __file__, 1, "format-me", None, None
+        )
+        # Must not raise; the asctime comes from the UTC datefmt (…Z).
+        line = handler.formatter.format(record)
+        assert "format-me" in line
+        assert line.split(" | ")[0].endswith("Z")
+    finally:
+        for h in list(root.handlers):
+            if isinstance(h, logging.handlers.RotatingFileHandler):
+                root.removeHandler(h)
+                h.close()
+        for h in saved_handlers:
+            if h not in root.handlers:
+                root.addHandler(h)
+        main_module._FILE_HANDLER = saved_handler
+
+
 def test_module_import_does_not_eagerly_create_app():
     """AUD-09: the module body must not call create_app() — `app` is built
     lazily on first access (PEP 562)."""

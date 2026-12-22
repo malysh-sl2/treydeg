@@ -93,9 +93,31 @@ echo [OK] Backend відповідає: http://127.0.0.1:8420/api/health
 
 echo [3/3] Запуск frontend dev server...
 start "CAI Frontend" /min cmd /c "cd frontend && npm run dev"
+
+rem Wait until vite answers, then OPEN THE BROWSER automatically - the UI
+rem must appear without anyone typing the URL (user report 2026-12-22:
+rem "only two black windows" - the launcher printed the URL but nothing
+rem opened by itself).
+set "VITE_TRIES=0"
+:WAIT_VITE
+curl -s -o nul http://127.0.0.1:5173/
+if not errorlevel 1 goto VITE_OK
+set /a VITE_TRIES+=1
+if %VITE_TRIES% GEQ %MAX_TRIES% (
+  echo [ПОМИЛКА] Frontend не відповідає після %MAX_TRIES% спроб. Перевірте вікно "CAI Frontend".
+  pause
+  exit /b 1
+)
+timeout /t 1 /nobreak >nul
+goto WAIT_VITE
+
+:VITE_OK
+echo [OK] Frontend відповідає: http://127.0.0.1:5173
+start "" http://127.0.0.1:5173
 echo.
 echo ------------------------------------------------------------
-echo   ВІДКРИЙТЕ У БРАУЗЕРІ: http://127.0.0.1:5173
+echo   Браузер відкривається сам: http://127.0.0.1:5173
+echo   Якщо вікно не зявилося - відкрийте URL вручну.
 echo   Для Electron:    cd desktop ^&^& npm run build ^&^& npm start
 echo ------------------------------------------------------------
 echo.

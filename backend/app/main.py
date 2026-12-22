@@ -63,9 +63,14 @@ def setup_logging(data_dir: Path) -> None:
         "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%SZ",
     )
-    # UTC timestamps: gmtime(record.created) — the converter receives the
-    # record and must reflect its creation time (audit AUD-18).
-    fmt.converter = lambda record: time.gmtime(record.created)  # type: ignore[assignment]
+    # UTC timestamps (audit AUD-18). logging.Formatter calls
+    # `self.converter(record.created)` — the converter receives the epoch
+    # SECONDS float, NOT the LogRecord. time.gmtime has exactly that
+    # signature (timestamp -> UTC struct_time). A lambda written as
+    # `lambda record: time.gmtime(record.created)` crashed every emit with
+    # AttributeError: 'float' object has no attribute 'created'
+    # (user report 2026-12-22).
+    fmt.converter = time.gmtime  # type: ignore[assignment]
     if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
         stream = logging.StreamHandler()
         stream.setFormatter(fmt)

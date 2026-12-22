@@ -12,7 +12,7 @@ backend (`START.bat`, Windows 11). Зі скриншота зчитано:
 | Поле | Значення |
 |---|---|
 | Запит | `GET https://api.binance.com/api/v3/ticker/24hr?symbol=…` |
-| Статус | `HTTP/1.1 200 OK` — **5 повторів** (5 символів реєстру: BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, DOGEUSDT) |
+| Статус | `HTTP/1.1 200 OK` — **5 повторів** (5 символів реєстру: BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT) |
 | Джерело | devtools браузера на ПК користувача; backend у тому ж процесі отримував відповіді від `api.binance.com` |
 
 Супутній підтверджений контекст того ж скриншота: в Electron-вікні на той
