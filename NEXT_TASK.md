@@ -53,8 +53,11 @@
    (`Roaming\CryptoAIScalperPro` замість `Roaming\Electron`).
    Захист `d670820` перевірено живцем (20:19): після `git pull` **без**
    BUILD консоль показала `[!] УВАГА: джерело новіше за зібрані файли...`.
-   Залишок: `scripts\BUILD.bat` → `RUN_ELECTRON.bat` → рядки без
-   `ERR_CONNECTION_REFUSED` і з `data_dir=CryptoAIScalperPro`.
+   Залишок: `scripts\BUILD.bat` → `RUN_ELECTRON.bat` → очікується один
+   рядок `[main] dev UI … fallback на frontend/dist (vite не запущено)`
+   і тиша (проба `05ccd06` прибирає внутрішнє попередження Electron і
+   `ERR_ABORTED`); вікно в попередньому запуску показувало UI —
+   підтверджено («показувало»).
 6. Довідка: як запустити Electron-вікно (SYS-016) — **без термінала**:
    - подвійний клік `scripts\BUILD.bat` (збирає `frontend\dist` + `desktop\dist`);
    - подвійний клік `scripts\RUN_ELECTRON.bat` (перевіряє збірки/Electron і
