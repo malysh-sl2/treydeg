@@ -166,6 +166,10 @@ def test_run_electron_bat_guards():
     # a partial download leaves dist/ but crashes at startup.
     assert 'node -e "require(\'electron\')"' in text
     assert "FIX_ELECTRON.bat" in text, "must point at the repair script"
+    # Freshness guard: a stale desktop/dist re-creates the old pre-9dcefaa
+    # console symptoms (user log 22.12.2026 20:02 - ran without pull/BUILD:
+    # ERR_CONNECTION_REFUSED + data_dir=Roaming\Electron).
+    assert "джерело новіше за зібрані файли" in text, "must warn on stale build"
 
 
 def test_fix_electron_bat_guards():
