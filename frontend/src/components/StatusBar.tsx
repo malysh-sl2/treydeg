@@ -1,3 +1,4 @@
+import { Activity } from "lucide-react";
 import { STATUS_LABEL_UA } from "../utils/format";
 import type { ConnectionStatus } from "../types";
 
@@ -20,6 +21,9 @@ export function StatusBar({
   const backendOk = backendReachable;
   return (
     <header className="status-bar" role="banner">
+      <span className="brand-mark" aria-hidden="true">
+        <Activity size={15} strokeWidth={2.4} />
+      </span>
       <span className="brand">CRYPTO AI SCALPER PRO</span>
       <span className="status-item">
         <span className={`status-dot ${backendOk ? "connected" : "disconnected"}`} />
@@ -40,7 +44,10 @@ export function StatusBar({
           ⚠ {settingsError}
         </span>
       )}
-      <span className="status-item" style={{ marginLeft: "auto", color: "var(--warning)" }}>
+      <span
+        className="status-item paper-chip"
+        style={{ marginLeft: "auto" }}
+      >
         Paper Trading
       </span>
     </header>

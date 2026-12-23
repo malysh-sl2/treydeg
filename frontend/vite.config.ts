@@ -52,6 +52,10 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    // Dev-only: accept the sandbox preview host (and any other Host
+    // header) — production never runs this server, and the strict CSP in
+    // index.html still governs the built app.
+    allowedHosts: true,
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8420",

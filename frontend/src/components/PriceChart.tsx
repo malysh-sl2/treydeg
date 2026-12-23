@@ -48,26 +48,26 @@ export function PriceChart({ symbol, interval, onIntervalChange }: Props) {
     if (!containerRef.current) return;
     const chart = createChart(containerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: "#151d2b" },
-        textColor: "#8b98ad",
+        background: { type: ColorType.Solid, color: "#0c121d" },
+        textColor: "#93a3bb",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(38, 52, 73, 0.5)" },
-        horzLines: { color: "rgba(38, 52, 73, 0.5)" },
+        vertLines: { color: "rgba(255, 255, 255, 0.04)" },
+        horzLines: { color: "rgba(255, 255, 255, 0.04)" },
       },
       crosshair: { mode: 0 },
-      timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#263449" },
-      rightPriceScale: { borderColor: "#263449" },
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#1c2739" },
+      rightPriceScale: { borderColor: "#1c2739" },
       autoSize: true,
     });
     const series = chart.addCandlestickSeries({
-      upColor: "#00d49a",
-      downColor: "#ff4d6d",
-      borderUpColor: "#00d49a",
-      borderDownColor: "#ff4d6d",
-      wickUpColor: "#00d49a",
-      wickDownColor: "#ff4d6d",
+      upColor: "#10d9a0",
+      downColor: "#ff5470",
+      borderUpColor: "#10d9a0",
+      borderDownColor: "#ff5470",
+      wickUpColor: "#10d9a0",
+      wickDownColor: "#ff5470",
     });
     chartRef.current = chart;
     seriesRef.current = series;

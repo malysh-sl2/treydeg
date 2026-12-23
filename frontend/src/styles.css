@@ -1,22 +1,33 @@
-/* Dark Professional Trading Terminal — palette from spec section 48 */
+/* ==========================================================================
+   Crypto AI Scalper Pro — dark trading-terminal redesign (2026-12-23)
+   Palette keeps the spec section-48 semantic colors (buy/sell/warning/ai),
+   layered over a deep navy canvas with ambient glows.
+   ========================================================================== */
 
 :root {
-  --bg-primary: #090d14;
-  --bg-secondary: #0d1320;
-  --bg-sidebar: #101724;
-  --bg-card: #151d2b;
-  --bg-card-active: #1b2638;
-  --border: #263449;
-  --text-primary: #e6edf3;
-  --text-secondary: #8b98ad;
-  --buy: #00d49a;
-  --sell: #ff4d6d;
+  --bg-page: #05070d;
+  --bg-panel-1: #101827;
+  --bg-panel-2: #0c121d;
+  --bg-raise: #141d2e;
+  --bg-hover: rgba(79, 140, 255, 0.06);
+  --line: #1c2739;
+  --line-soft: rgba(255, 255, 255, 0.06);
+  --text: #e9eff8;
+  --text-dim: #93a3bb;
+  --text-faint: #64748f;
+  --buy: #10d9a0;
+  --sell: #ff5470;
   --warning: #ffb020;
   --ai: #8b5cf6;
-  --accent: #3b82f6;
+  --accent: #4f8cff;
+  --accent-deep: #2563eb;
   --bnb: #f3ba2f;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui,
+    -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --radius: 12px;
 }
 
 * {
@@ -31,12 +42,44 @@ body,
 }
 
 body {
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  color: var(--text);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(1100px 560px at 12% -12%, rgba(79, 140, 255, 0.16), transparent 62%),
+    radial-gradient(900px 480px at 102% -4%, rgba(139, 92, 246, 0.12), transparent 58%),
+    radial-gradient(900px 900px at 50% 116%, rgba(16, 217, 160, 0.06), transparent 62%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(79, 140, 255, 0.35);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* slim scrollbars */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #26344c;
+  border-radius: 6px;
+  border: 2px solid var(--bg-page);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #33455f;
 }
 
 .num {
@@ -50,29 +93,61 @@ body {
   height: 100vh;
 }
 
-/* ---------- top status bar ---------- */
+/* ---------- top bar (doubles as the Electron drag region) ---------- */
 .status-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 6px 16px;
-  background: var(--bg-sidebar);
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 7px 146px 7px 16px; /* right gap: native caption buttons overlay */
+  background: rgba(7, 10, 17, 0.88);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-dim);
   flex-wrap: wrap;
+  user-select: none;
+  -webkit-app-region: drag;
+  min-height: 36px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  filter: drop-shadow(0 0 6px rgba(79, 140, 255, 0.6));
 }
 
 .status-bar .brand {
-  color: var(--text-primary);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 0.09em;
+  background: linear-gradient(90deg, #f2f6fc, #a8c1ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-right: 6px;
 }
 
 .status-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.status-item.paper-chip {
+  color: var(--warning);
+  border-color: rgba(255, 176, 32, 0.45);
+  background: rgba(255, 176, 32, 0.08);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 10.5px;
 }
 
 .status-dot {
@@ -80,25 +155,54 @@ body {
   height: 8px;
   border-radius: 50%;
   display: inline-block;
+  flex: none;
 }
 
-.status-dot.connected { background: var(--buy); }
-.status-dot.stale { background: var(--warning); }
-.status-dot.disconnected { background: var(--sell); }
-.status-dot.no_data { background: var(--text-secondary); }
-.status-dot.degraded { background: var(--accent); }
+.status-dot.connected {
+  background: var(--buy);
+  box-shadow: 0 0 8px rgba(16, 217, 160, 0.85);
+  animation: dot-pulse 2.2s ease-in-out infinite;
+}
+.status-dot.stale {
+  background: var(--warning);
+  box-shadow: 0 0 8px rgba(255, 176, 32, 0.8);
+}
+.status-dot.disconnected {
+  background: var(--sell);
+  box-shadow: 0 0 8px rgba(255, 84, 112, 0.8);
+}
+.status-dot.no_data {
+  background: var(--text-faint);
+}
+.status-dot.degraded {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(79, 140, 255, 0.8);
+}
+
+@keyframes dot-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
 
 /* ---------- virtual-trading banner ---------- */
 .virtual-banner {
-  background: linear-gradient(90deg, #1a1408, #241a06, #1a1408);
-  border-bottom: 1px solid var(--warning);
-  color: var(--warning);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 176, 32, 0.07) 0 14px,
+      transparent 14px 28px
+    ),
+    linear-gradient(90deg, #171104, #241a06, #171104);
+  border-bottom: 1px solid rgba(255, 176, 32, 0.55);
+  color: #ffc44d;
   text-align: center;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 5px 12px;
+  letter-spacing: 0.1em;
+  padding: 6px 12px;
   text-transform: uppercase;
+  text-shadow: 0 0 16px rgba(255, 176, 32, 0.35);
 }
 
 /* ---------- layout ---------- */
@@ -107,7 +211,7 @@ body {
   overflow: auto;
   padding: 16px;
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 344px;
   grid-template-rows: auto 1fr auto;
   gap: 16px;
 }
@@ -119,23 +223,46 @@ body {
 }
 
 .card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
+  background: linear-gradient(180deg, var(--bg-panel-1), var(--bg-panel-2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px 16px;
+  box-shadow: var(--shadow-card);
+  animation: rise-in 0.28s ease both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .card h2 {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-dim);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--ai));
+  box-shadow: 0 0 8px rgba(79, 140, 255, 0.55);
+  flex: none;
 }
 
 .card.active {
-  background: var(--bg-card-active);
+  background: linear-gradient(180deg, #162033, #101827);
+  border-color: rgba(79, 140, 255, 0.4);
 }
 
 /* ---------- symbol table ---------- */
@@ -145,115 +272,200 @@ body {
 }
 
 .symbol-table th {
-  text-align: left;
-  font-size: 11px;
-  color: var(--text-secondary);
-  font-weight: 500;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  font-weight: 600;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.symbol-table th:first-child,
+.symbol-table th:last-child {
+  text-align: left;
 }
 
 .symbol-table td {
-  padding: 8px;
-  border-bottom: 1px solid rgba(38, 52, 73, 0.5);
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
   white-space: nowrap;
+}
+
+.symbol-table td.num {
+  text-align: right;
+}
+
+.symbol-table td:last-child {
+  text-align: left;
 }
 
 .symbol-table tr {
   cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.symbol-table tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.014);
 }
 
 .symbol-table tbody tr:hover td {
-  background: rgba(59, 130, 246, 0.06);
+  background: var(--bg-hover);
 }
 
 .symbol-table tbody tr.selected td {
-  background: var(--bg-card-active);
+  background: rgba(79, 140, 255, 0.1);
+}
+
+.symbol-table tbody tr.selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .symbol-name {
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .symbol-name .quote {
-  color: var(--text-secondary);
+  color: var(--text-faint);
   font-weight: 400;
+  font-size: 11.5px;
 }
 
-.change-pos { color: var(--buy); }
-.change-neg { color: var(--sell); }
+.change-pos {
+  color: var(--buy);
+  font-weight: 600;
+}
+.change-neg {
+  color: var(--sell);
+  font-weight: 600;
+}
 
 .badge {
   display: inline-block;
   font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
+  font-weight: 700;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
-.badge.connected { color: var(--buy); border-color: rgba(0, 212, 154, 0.4); }
-.badge.stale { color: var(--warning); border-color: rgba(255, 176, 32, 0.4); }
-.badge.disconnected { color: var(--sell); border-color: rgba(255, 77, 109, 0.4); }
-.badge.no_data { color: var(--text-secondary); }
+.badge.connected {
+  color: var(--buy);
+  border-color: rgba(16, 217, 160, 0.4);
+  background: rgba(16, 217, 160, 0.09);
+  box-shadow: 0 0 12px rgba(16, 217, 160, 0.14);
+}
+.badge.stale {
+  color: var(--warning);
+  border-color: rgba(255, 176, 32, 0.4);
+  background: rgba(255, 176, 32, 0.09);
+}
+.badge.disconnected {
+  color: var(--sell);
+  border-color: rgba(255, 84, 112, 0.4);
+  background: rgba(255, 84, 112, 0.09);
+}
+.badge.no_data {
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.02);
+}
 
 /* ---------- chart ---------- */
 .chart-wrap {
   grid-column: 1;
   min-height: 380px;
   position: relative;
+  background: linear-gradient(180deg, var(--bg-panel-1), var(--bg-panel-2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px 12px;
+  box-shadow: var(--shadow-card);
+  animation: rise-in 0.28s ease both;
 }
 
 .chart-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   gap: 8px;
   flex-wrap: wrap;
 }
 
 .chart-header h2 {
   margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-header h2::before {
+  content: "";
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--buy));
+  box-shadow: 0 0 8px rgba(79, 140, 255, 0.55);
+  flex: none;
 }
 
 .tf-buttons {
   display: flex;
-  gap: 4px;
+  gap: 3px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
 }
 
 .tf-btn {
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 9px;
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  border-radius: 999px;
+  padding: 4px 11px;
   font-size: 12px;
   cursor: pointer;
   font-family: var(--font-mono);
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
-.tf-btn:hover { color: var(--text-primary); }
+.tf-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
 
 .tf-btn.active {
-  background: var(--bg-card-active);
-  color: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent), var(--accent-deep));
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(79, 140, 255, 0.4);
 }
 
 .chart-container {
   width: 100%;
   height: 340px;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .chart-note {
   font-size: 11px;
-  color: var(--text-secondary);
-  margin-top: 6px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  font-family: var(--font-mono);
 }
 
 .chart-empty {
@@ -261,7 +473,7 @@ body {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-secondary);
+  color: var(--text-dim);
   font-size: 13px;
 }
 
@@ -269,85 +481,132 @@ body {
 .detail-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .detail-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
   font-size: 13px;
+  padding: 7px 2px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
 }
 
-.detail-row .label { color: var(--text-secondary); }
-.detail-row .value { font-family: var(--font-mono); text-align: right; }
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-row .label {
+  color: var(--text-dim);
+}
+
+.detail-row .value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+  color: var(--text);
+}
 
 /* ---------- system panel ---------- */
 .sys-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 10px;
 }
 
 .sys-item {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  transition: border-color 0.15s ease;
+}
+
+.sys-item:hover {
+  border-color: rgba(79, 140, 255, 0.35);
 }
 
 .sys-item .sys-label {
   font-size: 10px;
-  color: var(--text-secondary);
+  color: var(--text-faint);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
 }
 
 .sys-item .sys-value {
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  margin-top: 2px;
+  margin-top: 3px;
+  color: var(--text);
 }
 
 .meter {
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  margin-top: 6px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  margin-top: 8px;
   overflow: hidden;
 }
 
 .meter > div {
   height: 100%;
-  background: var(--accent);
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), #22d3ee);
+  box-shadow: 0 0 10px rgba(79, 140, 255, 0.5);
+  transition: width 0.4s ease;
 }
 
-.meter.warn > div { background: var(--warning); }
-.meter.crit > div { background: var(--sell); }
+.meter.warn > div {
+  background: linear-gradient(90deg, var(--warning), #ff7a59);
+  box-shadow: 0 0 10px rgba(255, 176, 32, 0.5);
+}
+.meter.crit > div {
+  background: linear-gradient(90deg, var(--sell), #ff8fa3);
+  box-shadow: 0 0 10px rgba(255, 84, 112, 0.55);
+}
 
 /* ---------- footer ---------- */
 .footer-meta {
   grid-column: 1 / -1;
   display: flex;
-  gap: 20px;
+  gap: 10px;
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--text-dim);
   flex-wrap: wrap;
+}
+
+.footer-meta span {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  padding: 4px 12px;
 }
 
 .placeholder-note {
   grid-column: 1 / -1;
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--text-dim);
   font-size: 12px;
-  padding: 8px;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .mono-muted {
   font-family: var(--font-mono);
-  color: var(--text-secondary);
+  color: var(--text-faint);
   font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .chart-wrap,
+  .status-dot.connected,
+  .meter > div {
+    animation: none;
+    transition: none;
+  }
 }

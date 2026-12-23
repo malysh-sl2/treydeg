@@ -305,9 +305,19 @@ function createWindow(): void {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    backgroundColor: "#090d14",
+    backgroundColor: "#05070d",
     show: false,
     autoHideMenuBar: true,
+    // Dark native caption bar: the Windows accent color (system orange on
+    // the user's machine) clashed with the terminal theme — the overlay
+    // keeps real, working min/max/close buttons on a themed strip. The
+    // web header doubles as the drag region (-webkit-app-region: drag).
+    titleBarStyle: "hidden",
+    titleBarOverlay: {
+      color: "#070a11",
+      symbolColor: "#dfe7f2",
+      height: 36,
+    },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
