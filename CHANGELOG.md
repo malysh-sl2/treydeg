@@ -2,6 +2,15 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-23 (Етап 04: BNB Fee Engine + Golden Tests)
+
+### Зроблено
+1. **`backend/app/fee_engine/`** — обов'язковий модуль спеки §17: `schedule.py` (умовні редаговані тарифи SPOT/FUTURES з повними метаданими: джерело, дата перевірки, VIP, ринок, символ, maker/taker, знижка, період застосування, статус перевірки; пріоритет: конкретна пара > акційний тариф > VIP), `engine.py` (комісія на **кожен Fill** за формулами спеки: `fee_without = notional×rate`, `fee_with = eligible×(1−d)+non_disc`, `bnb = fee_with/price`; округлення 8 dp `ROUND_HALF_UP`; роль maker/taker — вхід виконання, Limit ≠ Maker автоматично; futures від номіналу виконання; резервна модель при нестачі BNB: без від'ємного балансу → списання з quote без знижки + перерахунок + попередження + опційний блок; `FeeStats` — усі пункти «окремо показувати»), `errors.py`.
+2. **Хелпери:** `break_even_price` (golden 09), `funding_fee` (ніколи не знижується BNB, LONG платить / SHORT отримує), `fee_in_received_asset` (комісія в отриманому Spot-активі).
+3. **Тести `backend/tests/test_golden_fee.py` (19) + 2 ledger = 21:** `python -m pytest -k "golden or fee or bnb"` → **21 passed** — Golden Tests 01–09 з незалежними Decimal-літералами (спека §18) + часткові філи, вичерпання BNB, нульова комісія, maker rebate, funding обох напрямків, округлення HALF_UP, метадані/пріоритети/періоди, внутрішній переказ і відновлення журналу.
+4. **Документи:** `docs/financial/FEE_MODEL.md`, `BNB_ACCOUNTING.md`, `GOLDEN_TEST_CASES.md` (таблиця 01–09; чесна мапа відкладеного: Long/Short/часткове закриття → Етап 15, маржа/ліквідації → Етап 16).
+5. **Статуси за доказами:** `requirements.csv` FEE-001 → TESTED; `REQUIREMENTS_MATRIX.md` (рядок FEE + зведення: TESTED 18→19, NOT_STARTED 10→9); ROADMAP Етап 04 → TESTED; PROGRESS/NEXT_TASK.
+
 ## [0.1.0-dev] — 2026-12-23 (Етап 03: фінансовий журнал подвійного запису)
 
 ### Зроблено

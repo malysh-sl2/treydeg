@@ -85,7 +85,7 @@ TESTED (2026-12-23). Критерій виконано: баланс повні�
 
 ## ЕТАП 04 — BNB та Fee Engine
 
-NOT_STARTED. Критерій: Golden Financial Tests 01–09 (розділ 18) проходять з незалежними очікуваними значеннями (Decimal). Команда: `python -m pytest -k "golden or fee or bnb"`.
+TESTED (2026-12-23). Критерій виконано: Golden Financial Tests 01–09 (розділ 18) проходять з незалежними очікуваними значеннями (Decimal-літерали зі спеки). Команда: `python -m pytest -k "golden or fee or bnb"` → **21 passed** (19 golden/fee/BNB-тестів + 2 ledger-тести). Модуль: `backend/app/fee_engine/` (тарифи з метаданими, per-fill розрахунок, BNB-резерв із резервною моделлю при нестачі, статистика); документи: `docs/financial/FEE_MODEL.md`, `BNB_ACCOUNTING.md`, `GOLDEN_TEST_CASES.md`. Long/Short/маржа/ліквідації — Етапи 15/16 (чесно задокументовано).
 
 ## ЕТАП 05 — Spot Wallet і базовий Paper Trading
 

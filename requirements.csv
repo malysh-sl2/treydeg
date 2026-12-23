@@ -36,7 +36,7 @@ TEST-003,60,P0,02,Test groups: binance api time formats freshness reconnect,TEST
 BINANCE-007,11,P0,02,Live confirmation of real Binance data,VERIFIED,,backend/app/market_data/binance_client.py,live run on user PC,5/5 symbols HTTP 200 from api.binance.com,backend log user PC 2026-12-21 20:52 screenshot + docs/evidence/BINANCE-007-2026-12-21-userpc.md,user-attested screenshot (no raw log file in repo); independent auditor could not reach api.binance.com - UNVERIFIED on their side; sandbox here still blocks live Binance (KI-01),0.1.0
 SYS-016,62,P0,02,Electron window launch and backend autostart,BLOCKED,,,,,requires Windows GUI,BLOCKED in sandbox no display,0.1.0
 LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,TESTED,,backend/app/financial_ledger,"tests/test_ledger.py (pytest -k ""ledger or idempotency"")",balance restored from journal; duplicates do not change balance,stage-03 criterion passed 2026-12-23,HTTP API deferred to stage 05,0.1.0
-FEE-001,17,P0,04,BNB fee engine golden tests 01-09,NOT_STARTED,,,,,,,0.1.0
+FEE-001,17,P0,04,BNB fee engine golden tests 01-09,TESTED,,backend/app/fee_engine,"tests/test_golden_fee.py (pytest -k ""golden or fee or bnb"")",golden tests 01-09 pass with independent Decimal expectations,stage-04 criterion passed 2026-12-23,rate persistence and long/short/margin deferred to stages 15/16,0.1.0
 WALLET-001,16,P0,05,Virtual spot wallet and BNB reserve,NOT_STARTED,,,,,,,0.1.0
 PAPER-001,20,P0,05,Paper trading order lifecycle,NOT_STARTED,,,,,,,0.1.0
 RISK-001,22,P0,06,Risk management engine hard limits,NOT_STARTED,,,,,,,0.1.0
