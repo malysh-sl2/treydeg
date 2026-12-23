@@ -2,6 +2,18 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-23 (Етап 03: фінансовий журнал подвійного запису)
+
+### Зроблено
+1. **`backend/app/financial_ledger/`** — пакет журналу (спека §15): `accounts.py` (план рахунків: available, blocked, crypto, bnb, fees, funding, margin, realized_pnl, external_deposit, external_withdrawal, internal_transfer), `models.py` (`TransactionDraft`/`Posting`, `Decimal`-правила: `float` заборонено, quantity ≤ 8 dp, rate ≤ 12 dp, value = quantity × rate → 8 dp `ROUND_HALF_UP`, відхилення «value → 0», пара fee-полів), `store.py` (stdlib `sqlite3` + WAL, append-only тригери `RAISE(ABORT)`, `BEGIN IMMEDIATE` → атомарність, `idempotency_key` UNIQUE → дублікат повертає оригінал **без запису**, баланс = прогін журналу, авто-звірка після кожної операції та на старті), `errors.py`.
+2. **Процедура розбіжності (спека §15):** лок нових записів (`LedgerLockedError`) → діагностика `ledger_reconciliation_failure.json` → `logger.critical` → `LedgerReconciliationError`; баланс **ніколи** не виправляється мовчки; відновлення — документована процедура стоп → бекап/відкат журналу → рестарт → стартова звірка.
+3. **Тести `backend/tests/test_ledger.py` (20):** `python -m pytest -k "ledger or idempotency"` → **20 passed** — обидва критерії етапу: баланс відновлюється із журналу (у т.ч. reopen), дублікати не змінюють баланс; плюс L0/L1/L2, округлення, append-only, атомарний rollback, коригувальна операція, лок при тампінгу.
+4. **`docs/financial/FINANCIAL_LEDGER.md`** — документація етапу: план рахунків, схема, правила округлення, балансові правила, ідемпотентність, звірка та відновлення, чесний список відкладеного (HTTP API — Етап 05; funding/margin — Етап 16; checkpoint-баланси — при зростанні журналу).
+5. **Статуси за доказами:** `requirements.csv` LEDGER-001 → TESTED (файли/тести/критерій); `REQUIREMENTS_MATRIX.md` — рядок LEDGER + зведення перераховано (TESTED 17→18, NOT_STARTED 11→10); ROADMAP Етап 03 → TESTED; PROGRESS/NEXT_TASK.
+
+### Технічне рішення
+- **`sqlite3` (stdlib), не SQLAlchemy:** журналу міграції не потрібні (append-only), а новий пакет у `requirements.txt` зламав би наявні `venv` користувачів, які оновлюються лише при першому встановленні. SQLAlchemy/Alembic — з першим модулем, що потребує міграцій (Етап 05+). **Жодних нових залежностей.**
+
 ## [0.1.0-dev] — 2026-12-22 (пакування: тестовий Windows Installer)
 
 ### Зроблено

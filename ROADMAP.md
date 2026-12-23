@@ -81,7 +81,7 @@ scripts\DIAGNOSTICS.bat
 
 ## ЕТАП 03 — Фінансовий журнал (double-entry)
 
-NOT_STARTED. Критерій: баланс відновлюється із журналу; дублікати (idempotency) не змінюють баланс. Команди: `python -m pytest -k "ledger or idempotency"`.
+TESTED (2026-12-23). Критерій виконано: баланс повністю відновлюється із журналу (`balances()` = прогін журналу, reopen-тест), дублікати (idempotency) не змінюють баланс. Команди: `python -m pytest -k "ledger or idempotency"` → **20 passed**. Модуль: `backend/app/financial_ledger/` (stdlib sqlite3, WAL, append-only тригери), тести `backend/tests/test_ledger.py`, документація `docs/financial/FINANCIAL_LEDGER.md`. HTTP API — Етап 05.
 
 ## ЕТАП 04 — BNB та Fee Engine
 

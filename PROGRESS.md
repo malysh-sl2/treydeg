@@ -265,5 +265,43 @@ true` (HiDPI: «якість піксельна»); (в) мова `uk_UA` — к
 
 **Не перевірено (чесно):** збірка та встановлення інсталятора на Windows —
 UNVERIFIED до звіту користувача (у sandbox немає NSIS/wine — збірку
-виконує користувач); етапи 03+ — NOT_STARTED (гейт §9 виконано,
-команда «починай» — після пакування).
+виконує користувач); етапи 04+ — NOT_STARTED (гейт на «починай» знято
+користувачем «ідем далі подовжуй роботу» → Етап 03 виконано, див. нижче).
+
+---
+
+## Етап 03 — Фінансовий журнал: TESTED (2026-12-23)
+
+**Критерій ROADMAP виконано:** `python -m pytest -k "ledger or idempotency"`
+→ **20 passed** — (1) баланс повністю відновлюється із журналу
+(`balances()` = прогін `ledger_postings`; reopen-тест і незалежний
+інкрементальний облік у тесті збігаються); (2) дублікати (idempotency)
+не змінюють баланс (повтор ключа → оригінальний `transaction_id`,
+`created=False`, нуль нових рядків).
+
+**Що зроблено:**
+- `backend/app/financial_ledger/`: `accounts.py` (план рахунків 11/11 зі
+  спеки §15), `models.py` (Decimal-правила: float заборонено, 8/12 dp,
+  HALF_UP, value>0, одна valuation currency), `store.py` (stdlib sqlite3 +
+  WAL, append-only тригери, `BEGIN IMMEDIATE`, авто-звірка після кожної
+  операції + на старті, лок із `ledger_reconciliation_failure.json` +
+  `logger.critical` — без прихованого виправлення), `errors.py`.
+- Тести `backend/tests/test_ledger.py` — 20 (обидва критерії + L0/L1/L2,
+  округлення, append-only, атомарний rollback, CORRECTION, лок при
+  тампінгу).
+- Документація: `docs/financial/FINANCIAL_LEDGER.md` (рахунки, схема,
+  правила округлення, звірка/відновлення, чесний «відкладено»).
+- Статуси: `requirements.csv` LEDGER-001 → TESTED; `REQUIREMENTS_MATRIX.md`
+  рядок + зведення (TESTED 17→18, NOT_STARTED 11→10 — охоронний тест
+  `test_matrix_summary_matches_requirements_csv` зелений); ROADMAP Етап 03
+  → TESTED.
+
+**Технічне рішення:** `sqlite3` (stdlib) замість SQLAlchemy — журналу
+міграції не потрібні, а новий пакет зламав би наявні venv користувачів
+(оновлення лише при першому встановленні); жодних нових залежностей.
+HTTP API журналу — Етап 05 (`wallets`).
+
+**Не перевірено (чесно):** жоден баланс ще не звірено з реальною біржею
+(реконсиляція з Binance — етапи 04–05); funding/margin/realized_pnl
+рухи — етап 16 (рахунки вже в плані); поведінка при виростанні журналу
+( checkpoint-баланси не потрібні поки O(n) прогін швидкий).
