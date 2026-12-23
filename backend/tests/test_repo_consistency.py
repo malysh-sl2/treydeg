@@ -324,6 +324,19 @@ def test_packaging_electron_builder_config():
     sw = int.from_bytes(hdr[18:22], "little", signed=True)
     sh = int.from_bytes(hdr[22:26], "little", signed=True)
     assert (sw, sh) == (164, 314), f"sidebar must be 164x314, got {sw}x{sh}"
+    # First-run auto-SETUP (user request 2026-12-23): the packaged app must
+    # detect a missing backend venv and prepare it itself — a copied
+    # win-unpacked folder then works after a double-click (Python 3.11+
+    # still required on the target PC; SETUP_TARGET.bat stays as manual
+    # fallback).
+    main_ts = (REPO_ROOT / "desktop" / "src" / "main.ts").read_text(encoding="utf-8")
+    assert "bootstrapBackend" in main_ts, "must auto-prepare the venv on first run"
+    assert "Перший запуск" in main_ts, "must ask consent before installing"
+    assert "SETUP_TARGET.bat" in main_ts, "manual fallback must be referenced"
+    # Sharp installer on HiDPI (user report «якість піксельна»).
+    nsh = REPO_ROOT / "desktop" / "build" / "installer.nsh"
+    assert nsh.is_file(), "installer.nsh must exist"
+    assert "ManifestDPIAware" in nsh.read_text(encoding="utf-8"), "must be DPI-aware"
     # Target-machine one-shot setup (venv + requirements, no Node needed).
     setup_target = REPO_ROOT / "scripts" / "SETUP_TARGET.bat"
     assert setup_target.is_file()

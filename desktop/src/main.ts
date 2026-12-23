@@ -12,7 +12,7 @@
  */
 
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
-import { spawn, type ChildProcess } from "child_process";
+import { spawn, spawnSync, type ChildProcess } from "child_process";
 import { randomBytes } from "crypto";
 import { existsSync } from "fs";
 import path from "path";
@@ -61,11 +61,143 @@ function resolvePython(): { cmd: string; args: string[] } {
   return { cmd, args: ["-m", "uvicorn", "app.main:app"] };
 }
 
+/** Packaged-layout path of the venv interpreter (backend/.venv/...). */
+function venvPythonPath(backendDir: string): string {
+  return process.platform === "win32"
+    ? path.join(backendDir, ".venv", "Scripts", "python.exe")
+    : path.join(backendDir, ".venv", "bin", "python");
+}
+
+type BootstrapResult =
+  | { ok: true }
+  | { ok: false; reason: "no-python" | "failed"; detail: string };
+
+/**
+ * First run of a packaged copy (user request 2026-12-23: «щоб програма
+ * сама розуміла, що є проблема, і запускала підготовку при старті»).
+ * Same steps as scripts/SETUP_TARGET.bat: probe a real Python 3.11+
+ * (the WindowsApps store alias is rejected by the version check), create
+ * backend/.venv, install requirements. Python itself cannot be
+ * auto-installed — its absence is reported honestly.
+ */
+function bootstrapBackend(backendDir: string): BootstrapResult {
+  const venvPy = venvPythonPath(backendDir);
+  if (existsSync(venvPy)) return { ok: true };
+
+  const candidates: Array<{ cmd: string; prefix: string[] }> =
+    process.platform === "win32"
+      ? [
+          { cmd: "python", prefix: [] },
+          { cmd: "py", prefix: ["-3"] },
+        ]
+      : [
+          { cmd: "python3", prefix: [] },
+          { cmd: "python", prefix: [] },
+        ];
+  let interpreter: { cmd: string; prefix: string[] } | null = null;
+  for (const candidate of candidates) {
+    const probe = spawnSync(candidate.cmd, [...candidate.prefix, "--version"], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
+    const out = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;
+    const match = /Python (\d+)\.(\d+)/.exec(out);
+    const major = Number(match?.[1] ?? 0);
+    const minor = Number(match?.[2] ?? 0);
+    if (
+      probe.status === 0 &&
+      match &&
+      (major > 3 || (major === 3 && minor >= 11))
+    ) {
+      interpreter = candidate;
+      break;
+    }
+  }
+  if (!interpreter) return { ok: false, reason: "no-python", detail: "" };
+
+  console.log("[main] перший запуск: створюю backend\\.venv …");
+  const venv = spawnSync(
+    interpreter.cmd,
+    [...interpreter.prefix, "-m", "venv", path.join(backendDir, ".venv")],
+    { cwd: backendDir, windowsHide: true, encoding: "utf8" },
+  );
+  if (venv.status !== 0 || !existsSync(venvPy)) {
+    const detail = `${venv.stderr ?? ""}${venv.stdout ?? ""}`.trim().slice(0, 600);
+    return { ok: false, reason: "failed", detail };
+  }
+
+  console.log("[main] встановлюю залежності backend — 1-2 хвилини …");
+  const pip = spawnSync(
+    venvPy,
+    [
+      "-m",
+      "pip",
+      "install",
+      "--quiet",
+      "-r",
+      path.join(backendDir, "requirements.txt"),
+    ],
+    { cwd: backendDir, windowsHide: true, encoding: "utf8" },
+  );
+  if (pip.status !== 0) {
+    const detail = `${pip.stderr ?? ""}${pip.stdout ?? ""}`.trim().slice(0, 600);
+    return { ok: false, reason: "failed", detail };
+  }
+  console.log("[main] backend готовий");
+  return { ok: true };
+}
+
 function startBackend(): void {
-  const { cmd, args } = resolvePython();
   const backendDir = isDev
     ? path.join(__dirname, "..", "..", "backend")
     : path.join(process.resourcesPath, "backend");
+
+  if (!isDev && !existsSync(venvPythonPath(backendDir))) {
+    console.log("[main] venv не знайдено — перший запуск, готую backend");
+    const choice = dialog.showMessageBoxSync({
+      type: "info",
+      buttons: ["Встановити", "Скасувати"],
+      defaultId: 0,
+      cancelId: 1,
+      title: "Перший запуск",
+      message: "Потрібно встановити компоненти backend",
+      detail:
+        "Створю середовище Python і встановлю залежності: 1-2 хвилини, потрібен інтернет.\n\n" +
+        "Python 3.11+ має бути встановлено (python.org).",
+    });
+    if (choice !== 0) {
+      dialog.showMessageBoxSync({
+        type: "warning",
+        buttons: ["Добре"],
+        title: "Backend не запущено",
+        message: "Без компонентів backend дані не оновлюватимуться.",
+        detail:
+          "Щоб підготувати застосунок пізніше: встановіть Python 3.11+ і запустіть " +
+          "resources\\scripts\\SETUP_TARGET.bat, потім відкрийте застосунок ще раз.",
+      });
+      return;
+    }
+    const boot = bootstrapBackend(backendDir);
+    if (!boot.ok) {
+      dialog.showMessageBoxSync({
+        type: "error",
+        buttons: ["Вийти"],
+        title: "Не вдалося підготувати backend",
+        message:
+          boot.reason === "no-python"
+            ? "Python 3.11+ не знайдено"
+            : "Помилка встановлення залежностей",
+        detail:
+          (boot.detail ? `${boot.detail}\n\n` : "") +
+          "Встановіть Python 3.11+ з python.org (прапорець «Add to PATH») або запустіть " +
+          "resources\\scripts\\SETUP_TARGET.bat вручну, потім відкрийте застосунок ще раз.",
+      });
+      app.exit(1);
+      return;
+    }
+  }
+
+  const { cmd, args } = resolvePython();
 
   backendProcess = spawn(
     cmd,
