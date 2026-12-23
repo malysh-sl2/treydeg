@@ -245,6 +245,15 @@ electron-builder + Windows (підтверджено пошуком), НЕ на�
 користувача: увімкнути Developer Mode → очистити кеш → BUILD; варіанти
 задокументовано в `installer/README.md`.
 
+**Збірка НА ПК ПРОЙШЛА (2026-12-22, ~21:00):** `dist-electron` створено
+(користувач увімкнув «Режим розробника» — симптом symlink зник).
+Побажання: флешка → відповідь `win-unpacked` (portable-папка, документація
+у NEXT_TASK); українська → `installerLanguages: ["uk_UA"]` + `language:
+1058` (uk_UA у бандлі electron-builder, LCID підтверджено в langs.js);
+«жахлива картинка» → `desktop/build/installerSidebar.bmp` 164×314
+(брендований банер вітання/завершення замість `nsis3-metro.bmp`,
+QA-перегляд 256→164×314). Тест розширено (uk + розміри BMP).
+
 **Не перевірено (чесно):** збірка та встановлення інсталятора на Windows —
 UNVERIFIED до звіту користувача (у sandbox немає NSIS/wine — збірку
 виконує користувач); етапи 03+ — NOT_STARTED (гейт §9 виконано,

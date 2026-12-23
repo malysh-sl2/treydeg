@@ -311,6 +311,19 @@ def test_packaging_electron_builder_config():
     bat = (REPO_ROOT / "scripts" / "BUILD.bat").read_text(encoding="utf-8")
     assert "electron-builder" in bat, "step 3 must run electron-builder"
     assert "У РОЗРОБЦІ" not in bat, "placeholder must be gone"
+    # Ukrainian installer (user request 2026-12-22) + LCID 1058 for the
+    # version resource; uk_UA is in electron-builder's bundled languages.
+    assert "uk_UA" in build["nsis"].get("installerLanguages", []), "installer must be Ukrainian"
+    assert build["nsis"].get("language") == "1058", "Ukrainian LCID"
+    # Branded welcome/finish sidebar — the default nsis3-metro.bmp is what
+    # the user called "жахлива картинка". MUI expects exactly 164x314.
+    sidebar = REPO_ROOT / "desktop" / "build" / "installerSidebar.bmp"
+    assert sidebar.is_file(), "branded sidebar must exist"
+    hdr = sidebar.read_bytes()
+    assert hdr[:2] == b"BM", "must be BMP"
+    sw = int.from_bytes(hdr[18:22], "little", signed=True)
+    sh = int.from_bytes(hdr[22:26], "little", signed=True)
+    assert (sw, sh) == (164, 314), f"sidebar must be 164x314, got {sw}x{sh}"
     # Target-machine one-shot setup (venv + requirements, no Node needed).
     setup_target = REPO_ROOT / "scripts" / "SETUP_TARGET.bat"
     assert setup_target.is_file()

@@ -64,6 +64,10 @@
       "runAfterFinish": false,
       "shortcutName": "Crypto AI Scalper Pro",
       "displayLanguageSelector": false,
+      "installerLanguages": [
+        "uk_UA"
+      ],
+      "language": "1058",
       "artifactName": "CryptoAIScalperPro-Setup-${version}.exe"
     }
   }
