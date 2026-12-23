@@ -37,8 +37,8 @@ BINANCE-007,11,P0,02,Live confirmation of real Binance data,VERIFIED,,backend/ap
 SYS-016,62,P0,02,Electron window launch and backend autostart,BLOCKED,,,,,requires Windows GUI,BLOCKED in sandbox no display,0.1.0
 LEDGER-001,15,P0,03,Double-entry ledger atomic idempotent,TESTED,,backend/app/financial_ledger,"tests/test_ledger.py (pytest -k ""ledger or idempotency"")",balance restored from journal; duplicates do not change balance,stage-03 criterion passed 2026-12-23,HTTP API deferred to stage 05,0.1.0
 FEE-001,17,P0,04,BNB fee engine golden tests 01-09,TESTED,,backend/app/fee_engine,"tests/test_golden_fee.py (pytest -k ""golden or fee or bnb"")",golden tests 01-09 pass with independent Decimal expectations,stage-04 criterion passed 2026-12-23,rate persistence and long/short/margin deferred to stages 15/16,0.1.0
-WALLET-001,16,P0,05,Virtual spot wallet and BNB reserve,NOT_STARTED,,,,,,,0.1.0
-PAPER-001,20,P0,05,Paper trading order lifecycle,NOT_STARTED,,,,,,,0.1.0
+WALLET-001,16,P0,05,Virtual spot wallet and BNB reserve,TESTED,,backend/app/wallets,"tests/test_wallet_paper.py (pytest -k ""wallet or paper or order"")",wallet ops post to journal only; metrics derive from journal,stage-05 criterion passed 2026-12-23,UI/API for experiments deferred,0.1.0
+PAPER-001,20,P0,05,Paper trading order lifecycle,TESTED,,backend/app/paper_trading,"tests/test_wallet_paper.py (pytest -k ""wallet or paper or order"")",market/limit/partial-fill cycle changes balance and journal consistently,stage-05 criterion passed 2026-12-23,stop/tp/sl/trailing/futures deferred to stages 06/15/16,0.1.0
 RISK-001,22,P0,06,Risk management engine hard limits,NOT_STARTED,,,,,,,0.1.0
 DATA-100,13,P0,07,Historical data manager parquet point-in-time,NOT_STARTED,,,,,,,0.1.0
 BACKTEST-001,36,P0,08,Event-driven backtesting engine,NOT_STARTED,,,,,,,0.1.0

@@ -26,6 +26,7 @@ from .engine import (
     break_even_price,
     fee_in_received_asset,
     funding_fee,
+    plan_payment,
 )
 from .errors import FeeEngineError, FeeScheduleError, UnknownFeeRateError
 from .schedule import FeeRate, FeeSchedule, Liquidity, Market, default_rates
@@ -49,4 +50,5 @@ __all__ = [
     "default_rates",
     "fee_in_received_asset",
     "funding_fee",
+    "plan_payment",
 ]

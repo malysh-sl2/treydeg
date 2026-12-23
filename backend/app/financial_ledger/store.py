@@ -270,6 +270,89 @@ class LedgerStore:
         self.reconcile()
         return PostResult(transaction_id=tx_id, created=True)
 
+    def post_many(self, drafts: Sequence[TransactionDraft]) -> list[PostResult]:
+        """Insert several transactions in ONE database transaction.
+
+        All-or-nothing: any invalid draft or constraint failure rolls the
+        whole batch back — used by the paper-trading engine so a fill and
+        its fee can never be half-persisted (stage 05 consistency rule).
+        Keys must be unique (no idempotent shortcut here: engine keys are
+        derived from unique fill ids); duplicates raise ``LedgerError``.
+        """
+        if not drafts:
+            return []
+        if self._locked_reason is not None:
+            raise LedgerLockedError(
+                "ledger is locked after a reconciliation failure — "
+                f"new entries blocked: {self._locked_reason}"
+            )
+        for draft in drafts:
+            validate_draft_balance(draft)
+
+        now = _utc_now()
+        results: list[PostResult] = []
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for draft in drafts:
+                    tx_id = f"tx_{uuid.uuid4().hex}"
+                    ts = _fmt_ts(draft.timestamp_utc) if draft.timestamp_utc else now
+                    self._insert_transaction(conn, draft, tx_id, ts, now)
+                    self._insert_postings(conn, tx_id, draft.postings)
+                    results.append(PostResult(transaction_id=tx_id, created=True))
+                conn.execute("COMMIT")
+            except sqlite3.IntegrityError as exc:
+                conn.execute("ROLLBACK")
+                raise LedgerError(
+                    f"database constraint rejected the batch: {exc}"
+                ) from exc
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+        finally:
+            conn.close()
+
+        self.reconcile()
+        return results
+
+    def _insert_transaction(
+        self,
+        conn: sqlite3.Connection,
+        draft: TransactionDraft,
+        tx_id: str,
+        ts: str,
+        created_at: str,
+    ) -> None:
+        conn.execute(
+            """
+            INSERT INTO ledger_transactions (
+                transaction_id, event_id, idempotency_key,
+                transaction_type, experiment_id, related_order_id,
+                related_trade_id, related_prediction_id,
+                corrects_transaction_id, timestamp_utc, description,
+                fee_asset, fee_amount, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                tx_id,
+                draft.event_id,
+                draft.idempotency_key,
+                draft.transaction_type.value,
+                draft.experiment_id,
+                draft.related_order_id,
+                draft.related_trade_id,
+                draft.related_prediction_id,
+                draft.corrects_transaction_id,
+                ts,
+                draft.description,
+                draft.fee_asset,
+                _dec_str(draft.fee_amount) if draft.fee_amount is not None else None,
+                created_at,
+            ),
+        )
+
     def _insert_postings(
         self, conn: sqlite3.Connection, tx_id: str, postings: Sequence[Posting]
     ) -> None:

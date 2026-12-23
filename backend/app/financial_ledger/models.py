@@ -65,9 +65,11 @@ class TxType(str, Enum):
 
 #: Types whose legs may legitimately be asymmetric per asset
 #: (spec: «збіг балансів по активах необов'язковий лише для trades» —
-#: CORRECTION mirrors whatever it corrects, so it inherits the rule).
+#: CORRECTION mirrors whatever it corrects, so it inherits the rule;
+#: FEE paid in a different asset — e.g. commission charged in BNB — is
+#: inherently one-sided per asset and joins the exemption, stage 05).
 TYPES_ALLOWING_ASSET_IMBALANCE: frozenset[TxType] = frozenset(
-    {TxType.TRADE, TxType.CORRECTION}
+    {TxType.TRADE, TxType.CORRECTION, TxType.FEE}
 )
 
 

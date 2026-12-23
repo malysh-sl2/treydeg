@@ -94,6 +94,46 @@ class FeePayment:
     warnings: tuple[str, ...] = ()
 
 
+def plan_payment(
+    quote: FeeQuote,
+    bnb_available: Decimal,
+    *,
+    block_on_exhausted: bool = False,
+) -> tuple[Decimal, Decimal, Literal["BNB", "QUOTE", "NONE"], tuple[str, ...]]:
+    """Pure payment decision — shared by ``FeeEngine.pay`` and the
+    paper-trading engine (one implementation of the §17 fallback model).
+
+    Returns ``(fee_charged_usdt, bnb_spent, charged_in, warnings)``:
+
+    * fee ≤ 0 (zero/rebate) → nothing to pay (``NONE``);
+    * enough BNB → pay in BNB; the USDT-equivalent charged is
+      ``bnb_spent × bnb_price`` (8 dp — may differ from the pre-conversion
+      fee by rounding dust ≤ 1e-8; documented);
+    * insufficient BNB → quote asset **without** the discount, BNB
+      untouched (never negative), warnings, optional block notice.
+    """
+    if quote.fee_with_bnb <= 0:
+        return quote.fee_with_bnb, Decimal("0"), "NONE", ()
+    if quote.bnb_needed <= bnb_available:
+        charged = _quant(quote.bnb_needed * quote.bnb_price)
+        return charged, quote.bnb_needed, "BNB", ()
+    warnings = [
+        "BNB reserve insufficient: charged in quote asset without the "
+        "BNB discount (fallback model); BNB balance left untouched"
+    ]
+    if quote.saving > 0:
+        warnings.append(
+            f"discount not realized: paid {quote.fee_without_bnb} instead "
+            f"of {quote.fee_with_bnb} (saving lost {quote.saving})"
+        )
+    if block_on_exhausted:
+        warnings.append(
+            "setting active: block new entries until the BNB reserve "
+            "is restocked (caller must apply the block)"
+        )
+    return quote.fee_without_bnb, Decimal("0"), "QUOTE", tuple(warnings)
+
+
 @dataclass
 class _PaymentRecord:
     fee_without: Decimal
@@ -173,59 +213,24 @@ class FeeEngine:
     def pay(self, fill: Fill) -> FeePayment:
         """Charge one fill: spend BNB when possible, else fallback model."""
         quote = self.quote(fill)
-        warnings: list[str] = []
-
-        if quote.fee_with_bnb <= 0:
-            # zero fee or a maker rebate — nothing to pay, no BNB spent
-            payment = FeePayment(
-                quote=quote,
-                fee_charged=quote.fee_with_bnb,
-                charged_in="NONE",
-                bnb_spent=Decimal("0"),
-                bnb_value_at_payment=Decimal("0"),
-                warnings=tuple(warnings),
-            )
-            self._record(payment)
-            return payment
-
-        if quote.bnb_needed <= self._bnb_balance:
-            self._bnb_balance -= quote.bnb_needed
-            payment = FeePayment(
-                quote=quote,
-                fee_charged=quote.fee_with_bnb,
-                charged_in="BNB",
-                bnb_spent=quote.bnb_needed,
-                bnb_value_at_payment=_quant(quote.bnb_needed * quote.bnb_price),
-                warnings=tuple(warnings),
-            )
-            self._record(payment)
-            return payment
-
-        # --- BNB shortage: documented reserve model -------------------
-        # Never a negative BNB balance: charge the quote asset instead,
-        # WITHOUT the BNB discount (the discount is a BNB payment perk),
-        # recalculate the cost, warn, and flag the optional block.
-        warnings.append(
-            "BNB reserve insufficient: charged in quote asset without the "
-            "BNB discount (fallback model); BNB balance left untouched"
+        charged, bnb_spent, charged_in, warnings = plan_payment(
+            quote,
+            self._bnb_balance,
+            block_on_exhausted=self.block_on_bnb_exhausted,
         )
-        if quote.saving > 0:
-            warnings.append(
-                f"discount not realized: paid {quote.fee_without_bnb} instead "
-                f"of {quote.fee_with_bnb} (saving lost {quote.saving})"
-            )
-        if self.block_on_bnb_exhausted:
-            warnings.append(
-                "setting active: block new entries until the BNB reserve "
-                "is restocked (caller must apply the block)"
-            )
+        if bnb_spent > 0:
+            self._bnb_balance -= bnb_spent
         payment = FeePayment(
             quote=quote,
-            fee_charged=quote.fee_without_bnb,
-            charged_in="QUOTE",
-            bnb_spent=Decimal("0"),
-            bnb_value_at_payment=Decimal("0"),
-            warnings=tuple(warnings),
+            fee_charged=charged,
+            charged_in=charged_in,
+            bnb_spent=bnb_spent,
+            bnb_value_at_payment=(
+                _quant(bnb_spent * quote.bnb_price)
+                if bnb_spent > 0
+                else Decimal("0")
+            ),
+            warnings=warnings,
         )
         self._record(payment)
         return payment

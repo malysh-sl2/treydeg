@@ -2,6 +2,16 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/uk-UA/1.1.0/). Дати — у місцевому часовому поясі.
 
+## [0.1.0-dev] — 2026-12-23 (Етап 05: Spot Wallet + базовий Paper Trading)
+
+### Зроблено
+1. **`backend/app/wallets/`** — спека §16: реєстр експериментів (пресети 100/500/1000, довільний баланс, стартовий BNB з ціною → `initial_capital` включає резерв; архівування; **скидання з підтвердженням** — новий рахунок, старий журнал недоторканий; **кожен експеримент = власний `ledger.db`**), операції суто транзакціями журналу (topup=DEPOSIT ≠ прибуток, withdraw=WITHDRAWAL ≠ збиток, внутрішній переказ не створює капіталу, віртуальна купівля/продаж BNB зі собівартістю), `cost_basis()` повним прогоном журналу, метрики §16 (`PortfolioSummary`: equity, realized зі знаком «прибуток +», unrealized, fees, funding, net, ROI, drawdown по явних позначках).
+2. **`backend/app/paper_trading/`** — спека §20: формальний життєвий цикл (CREATED…EXPIRED, `ALLOWED_TRANSITIONS`, неможливі переходи → `OrderStateError`, конкурування fill/cancel: **філ у CANCEL_PENDING виграє**), Market (виконання проти наданої ліквідності, часткове → залишок відкритий), Limit (**не виконується від дотику ціни**), `process_fill` (правила ціни лімітки, достатність коштів **до** запису, **fill + fee одним атомарним пакетом** `post_many`), унікальні fill-id з `fill_tx_id`/`fee_tx_id`, cancel/expire/history.
+3. **Спільна інтеграція:** `fee_engine.plan_payment()` (тепер єдине джерело правил §17 і для `FeeEngine.pay`, і для paper engine; BNB-резерв читається **з журналу**); `wallets.compose` — єдині ліги buy/sell для гаманця та торгівлі; **`FEE` приєднав до L2-винятків** журналу (комісія в іншому активі), `FINANCIAL_LEDGER.md` §5 оновлено.
+4. **Тести `backend/tests/test_wallet_paper.py` (22):** `python -m pytest -k "wallet or paper or order"` → **23 passed** — критерій-тест повного циклу (баланс/журнал/ΣUSDT=0/reopen), пресети та валидація, топ-ап/зняття/переказ-гарантії, BNB round-trip (+50 realized), архів/скидання, метрики+просадка, лімітка без дотику, частковий філ+скасування, неможливі переходи, унікальні філи, fill-vs-cancel, BNB-оплата комісії, fallback-попередження, нестача коштів без запису, REJECTED/EXPIRED/історія.
+5. **Документи:** `docs/trading/ORDER_LIFECYCLE.md` (життєвий цикл + **документована модель черги лімітних ордерів**: спрощена симуляція, не позиція в черзі Binance; обсяг Етапу 05 vs відкладене), `docs/financial/WALLET_MODEL.md`.
+6. **Статуси за доказами:** `requirements.csv` WALLET-001 + PAPER-001 → TESTED; `REQUIREMENTS_MATRIX.md` (рядки + зведення: TESTED 19→21, NOT_STARTED 9→7); ROADMAP Етап 05 → TESTED; PROGRESS/NEXT_TASK.
+
 ## [0.1.0-dev] — 2026-12-23 (Етап 04: BNB Fee Engine + Golden Tests)
 
 ### Зроблено

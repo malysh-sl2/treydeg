@@ -89,7 +89,7 @@ TESTED (2026-12-23). Критерій виконано: Golden Financial Tests 0
 
 ## ЕТАП 05 — Spot Wallet і базовий Paper Trading
 
-NOT_STARTED. Критерій: повний цикл купівлі/продажу (Market, Limit, Partial Fill) коректно змінює баланс і журнал.
+TESTED (2026-12-23). Критерій виконано: повний цикл купівлі/продажу (Market, Limit, Partial Fill) коректно змінює баланс і журнал — тест `test_paper_market_full_cycle_balance_and_journal` (Market BUY → Limit SELL → філ; баланс, собівартість, realized PnL, комісії, Σ USDT = 0, reopen відтворює стан). Команда: `python -m pytest -k "wallet or paper or order"` → **23 passed**. Модулі: `backend/app/wallets/` (експерименти, операції = транзакції журналу, метрики §16) і `backend/app/paper_trading/` (цикл ордера §20, унікальні філи, атомарний fill+fee пакет, fill-vs-cancel). Документи: `docs/trading/ORDER_LIFECYCLE.md`, `docs/financial/WALLET_MODEL.md`. Стоп/TP/SL/futures — Етапи 06/15/16.
 
 ## ЕТАП 06 — Risk Management
 
